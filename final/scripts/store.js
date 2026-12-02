@@ -6,6 +6,9 @@ import { DEFAULT_SITE, normalizeSite, clone } from './defaults.js';
 import { FIREBASE_ENABLED } from './firebase-config.js';
 
 const fb = () => import('./fb.js'); // loaded only in firebase mode
+let firebaseDown = false;
+/** Gives up on a slow Firebase call so the page never hangs on "Loading…". */
+const within = (promise, ms) => Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error('Firebase did not answer in time')), ms))]);
 
 export const KEYS = {
   rsvps: 'wdd231.wedding.rsvps',       // static mode: replies made on this device (original key)
@@ -53,7 +56,10 @@ export const newId = () => (window.crypto && crypto.randomUUID ? crypto.randomUU
 export async function loadPublishedSite() {
   const mode = await detectMode();
   if (mode === 'firebase') {
-    try { const f = await (await fb()).loadPublic(); if (f) return normalizeSite(f); } catch (e) { console.warn('Firebase content unavailable, using data/site.json:', e); }
+    try { const f = await within(fb().then((m) => m.loadPublic()), 5000); if (f) return normalizeSite(f); } catch (e) {
+      firebaseDown = true; // skip further waiting on this page load
+      console.warn('Firebase content unavailable, using data/site.json:', e);
+    }
   }
   try {
     const r = await fetch(mode === 'server' ? 'api/site' : 'data/site.json', { cache: 'no-store' });
@@ -80,7 +86,7 @@ export async function getAllRsvps() {
   if (rsvpCache && Date.now() - rsvpCache.at < 5000) return rsvpCache.list;
   try {
     let list;
-    if (mode === 'firebase') list = asList(await (await fb()).listRsvps());
+    if (mode === 'firebase') list = firebaseDown ? [] : asList(await within(fb().then((m) => m.listRsvps()), 5000));
     else { const r = await fetch('api/rsvps', { cache: 'no-store' }); list = r.ok ? asList(await r.json()) : []; }
     rsvpCache = { at: Date.now(), list };
     return list;
@@ -103,7 +109,7 @@ export async function submitRsvp(entry) {
   }
   if (mode === 'firebase') {
     try {
-      await (await fb()).submitRsvp(entry);
+      await within(fb().then((m) => m.submitRsvp(entry)), 20000);
     } catch (e) {
       const denied = String(e.code || '').includes('permission-denied');
       return { ok: false, error: denied
@@ -273,10 +279,12 @@ export async function preloadPhotos(site) {
   const refs = new Set(JSON.stringify(site).match(/photo:[A-Za-z0-9_-]+/g) || []);
   const missing = [...refs].filter((r) => !photoCache.has(r));
   if (!missing.length) return;
-  const f = await fb();
-  await Promise.all(missing.map(async (ref) => {
-    try { photoCache.set(ref, await f.getPhoto(ref.slice(6))); } catch (e) { console.warn('Photo not loaded:', ref, e); photoCache.set(ref, ''); }
-  }));
+  try {
+    const f = await within(fb(), 6000);
+    await within(Promise.all(missing.map(async (ref) => {
+      try { photoCache.set(ref, await f.getPhoto(ref.slice(6))); } catch (e) { console.warn('Photo not loaded:', ref, e); photoCache.set(ref, ''); }
+    })), 8000);
+  } catch (e) { console.warn('Photos unavailable:', e); }
 }
 /** The address to show for a picture: normal paths and data: URLs pass through. */
 export function photoSrc(src) {
