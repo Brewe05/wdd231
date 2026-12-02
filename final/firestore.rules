@@ -2,8 +2,8 @@ rules_version = '2';
 
 // Who can do what:
 //   Everyone  - read the website, the guest list and seat counts; send ONE new RSVP (never edit or delete).
-//   Admins    - everything. An admin is a login that has a document in the "admins" collection
-//               (created by hand in the Firebase console; nobody can create it from the website).
+//   Admins    - everything, including adding and removing other admins. An admin is a login that has a
+//               document in the "admins" collection. The first one is created by hand in the Firebase console.
 //   Private data (emails, phone numbers, messages) is readable by admins only.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -40,9 +40,13 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Admins can see, add and remove other admins. Nobody can remove their own admin record
+    // (so the last admin can never lock everyone out). The very first admin is created by hand in the console.
     match /admins/{uid} {
-      allow get: if request.auth != null && request.auth.uid == uid;
-      allow list, write: if false;
+      allow get: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin();
+      allow delete: if isAdmin() && request.auth.uid != uid;
     }
 
     // The public half of a reply: enough to count seats and show the guest list.

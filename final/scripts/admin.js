@@ -35,7 +35,7 @@ const pageName = (key) => PAGE_NAMES[key] || ((S.site.nav.find((n) => n.page ===
 
 const S = {
   mode: 'static', site: null, publishedJson: '', page: 'index', view: 'pages', open: null, device: 'desktop',
-  undo: [], redo: [], lastKey: null, lastAt: 0, rsvps: [], rsvpError: '', guestQuery: '', guestRel: 'all', editingGuest: null
+  undo: [], redo: [], lastKey: null, lastAt: 0, rsvps: [], rsvpError: '', admins: [], me: null, adminsError: '', guestQuery: '', guestRel: 'all', editingGuest: null
 };
 const openItems = new WeakSet();
 let uid = 0;
@@ -217,6 +217,7 @@ function setView(view) {
   if (view === 'guests' && !S.site.pages.details) S.page = 'index';
   if (view === 'guests' && S.site.pages.details && S.page !== 'details') { S.page = 'details'; loadPreview(); }
   if (view === 'guests') loadRsvps();
+  if (view === 'settings') loadAdmins();
   renderPanel();
 }
 
@@ -1048,6 +1049,52 @@ function exportCsv(merged, plan) {
 
 /* ----- Settings ----- */
 
+async function loadAdmins() {
+  if (S.mode !== 'firebase') return;
+  try { [S.admins, S.me] = await Promise.all([admin.listAdmins(), admin.currentAdmin()]); S.adminsError = ''; } catch (e) { S.adminsError = e.message; }
+  if (S.view === 'settings') renderPanel();
+}
+
+function adminsCard() {
+  const rows = S.admins.map((a) => {
+    const mine = S.me && a.uid === S.me.uid;
+    return h('tr', null,
+      h('td', null, h('strong', null, a.email || '(email not recorded yet)'), mine ? h('span', { class: 'pill pill--yes', style: 'margin-left:.4rem' }, 'You') : null,
+        h('div', { class: 'muted' }, a.addedBy ? `Added by ${a.addedBy}` : a.uid)),
+      h('td', { class: 'actions' }, mine ? null : h('button', { type: 'button', class: 'btn btn--small btn--danger', onclick: async () => {
+        if (!(await ask({ title: `Remove ${a.email || 'this admin'}?`, body: 'They will no longer be able to edit the website or see guests’ details. Their login stays, but it has no admin rights. You can add them again later.', ok: 'Remove admin', danger: true }))) return;
+        try { await admin.removeAdmin(a.uid); toast('Admin removed.'); } catch (e) { toast('Could not remove: ' + e.message, { bad: true }); }
+        loadAdmins();
+      } }, 'Remove')));
+  });
+  const email = h('input', { type: 'email', autocomplete: 'off', placeholder: 'name@example.com', required: true });
+  const pw = h('input', { type: 'password', autocomplete: 'new-password', required: true, minlength: 8 });
+  const form = h('form', { class: 'grid2', onsubmit: async (e) => {
+    e.preventDefault();
+    const address = email.value.trim();
+    if (!/^\S+@\S+\.\S+$/.test(address)) { toast('Please enter a valid email address.', { bad: true }); return; }
+    if (pw.value.length < 8) { toast('The temporary password needs at least 8 characters.', { bad: true }); return; }
+    const btn = $('button[type=submit]', form);
+    btn.disabled = true;
+    try {
+      await admin.addAdmin(address, pw.value);
+      toast(`${address} is now an admin. Tell them the password so they can log in.`, { ms: 6000 });
+      email.value = pw.value = '';
+    } catch (ex) { toast(ex.message, { bad: true, ms: 8000 }); }
+    btn.disabled = false;
+    loadAdmins();
+  } },
+  h('label', { class: 'f' }, h('span', null, 'New admin’s email'), email),
+  h('label', { class: 'f' }, h('span', null, 'Temporary password (8+ characters)'), pw),
+  h('div', { class: 'span2' }, h('button', { type: 'submit', class: 'btn btn--primary' }, 'Add admin'),
+    h('p', { class: 'tip' }, 'They can change the password themselves under “Admin password”. If the email already has a login, type that account’s current password instead.')));
+  return h('div', { class: 'card' }, h('h2', null, 'Administrators'),
+    h('p', null, 'Anyone listed here can edit the website, manage guests and see replies. You cannot remove yourself, so there is always at least one admin.'),
+    S.adminsError ? h('p', { class: 'notice notice--bad' }, 'Could not load admins: ' + S.adminsError) : null,
+    h('div', { class: 'table-wrap', style: 'margin-bottom:1rem' }, h('table', null, h('tbody', null, rows.length ? rows : h('tr', null, h('td', { class: 'muted' }, 'Loading…'))))),
+    form);
+}
+
 function viewSettings() {
   const s = S.site.settings;
   const groups = SETTINGS_GROUPS.map((g) => h('div', { class: 'card' }, h('h2', null, g.title), g.fields.map((f) => fieldEl(f, s))));
@@ -1091,7 +1138,7 @@ function viewSettings() {
       } }, 'Reset to original')));
 
   return h('div', null, h('p', { class: 'tip', style: 'margin-top:0' }, 'Placeholders like ', h('code', null, '{date}'), ' in your page text are filled in from these settings.'),
-    groups, pwCard, backupCard);
+    groups, S.mode === 'firebase' ? adminsCard() : null, pwCard, backupCard);
 }
 
 boot();

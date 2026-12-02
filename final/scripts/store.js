@@ -211,6 +211,11 @@ export const admin = {
     sessionStorage.setItem(KEYS.localSession, '1');
   },
   async resetPassword(email) { await (await fb()).resetPassword(email); },
+  /** Admin accounts (Firebase mode only). */
+  async currentAdmin() { return (await fb()).currentAdmin(); },
+  async listAdmins() { return (await fb()).listAdmins(); },
+  async addAdmin(email, password) { return (await fb()).addAdmin(email, password); },
+  async removeAdmin(uid) { return (await fb()).removeAdmin(uid); },
   async logout() {
     const mode = await detectMode();
     if (mode === 'firebase') { try { await (await fb()).logout(); } catch (e) { /* ignore */ } }

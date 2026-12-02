@@ -43,7 +43,7 @@ The pages stay on GitHub Pages. Only the data (content, invited list, RSVPs, adm
 - Authentication → **Users → Add user** (your email and a strong password).
 - Copy that user's **User UID**.
 - Firestore Database → **Start collection** → ID `admins` → Document ID = the User UID you copied → add any field (for example `ok` = `true`) → Save.
-- This is what makes an account an admin. Nobody can create it from the website.
+- This is what makes an account an admin. This first one has to be made by hand; after that, any admin can add or remove other admins from the editor (**Settings → Administrators**: enter the new admin's email and a temporary password). You cannot remove yourself, so there is always at least one admin. Removing an admin takes away their rights; their login stays but cannot change anything.
 
 **4. Allow your GitHub Pages address**
 - Authentication → **Settings → Authorized domains → Add domain** → `brewe05.github.io`.

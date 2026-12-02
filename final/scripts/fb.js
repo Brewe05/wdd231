@@ -165,7 +165,59 @@ export async function isAdmin() {
   await auth.authStateReady();
   const user = auth.currentUser;
   if (!user) return false;
-  try { return (await fs.getDoc(fs.doc(db, 'admins', user.uid))).exists(); } catch (e) { return false; }
+  try {
+    const ref = fs.doc(db, 'admins', user.uid);
+    const snap = await fs.getDoc(ref);
+    if (!snap.exists()) return false;
+    // remember the email so the admin list can show who this is
+    if (snap.data().email !== user.email) fs.setDoc(ref, { email: user.email }, { merge: true }).catch(() => {});
+    return true;
+  } catch (e) { return false; }
+}
+
+/* ---------- managing admins ---------- */
+
+export async function currentAdmin() {
+  const { auth } = await initAuth();
+  await auth.authStateReady();
+  return auth.currentUser ? { uid: auth.currentUser.uid, email: auth.currentUser.email } : null;
+}
+export async function listAdmins() {
+  const { db, fs } = await initDb();
+  const docs = (await fs.getDocs(fs.collection(db, 'admins'))).docs;
+  return docs.map((d) => Object.assign({ uid: d.id }, d.data())).sort((a, b) => String(a.email || a.uid).localeCompare(String(b.email || b.uid)));
+}
+/** Creates a login for the email (or reuses it when the password matches) and makes it an admin. */
+export async function addAdmin(email, password) {
+  const ctx = await initAuth();
+  const me = ctx.auth.currentUser;
+  if (!me) throw new Error('Please log in again.');
+  const { initializeApp, deleteApp } = await import(base + 'firebase-app.js');
+  // A second, temporary app is used so creating the account does not log you out.
+  const app2 = initializeApp(ctx.emu ? Object.assign({}, firebaseConfig, { projectId: 'demo-brwedding' }) : firebaseConfig, 'admin-creator-' + Date.now());
+  const auth2 = ctx.au.getAuth(app2);
+  if (ctx.emu) ctx.au.connectAuthEmulator(auth2, 'http://' + window.location.hostname + ':9099', { disableWarnings: true });
+  let uid;
+  try {
+    try {
+      uid = (await ctx.au.createUserWithEmailAndPassword(auth2, email, password)).user.uid;
+    } catch (e) {
+      if (!String(e.code || '').includes('email-already-in-use')) throw new Error(niceError(e));
+      try { uid = (await ctx.au.signInWithEmailAndPassword(auth2, email, password)).user.uid; } catch (e2) {
+        throw new Error('That email already has a login. Type that account’s current password to make it an admin, or use a different email.');
+      }
+    }
+  } finally {
+    try { await ctx.au.signOut(auth2); } catch (e) { /* ignore */ }
+    try { await deleteApp(app2); } catch (e) { /* ignore */ }
+  }
+  await ctx.fs.setDoc(ctx.fs.doc(ctx.db, 'admins', uid), { email, added: ctx.fs.serverTimestamp(), addedBy: me.email || '' });
+  return uid;
+}
+/** Takes away admin rights. (The login itself stays, but it can no longer change anything.) */
+export async function removeAdmin(uid) {
+  const { db, fs } = await initDb();
+  await fs.deleteDoc(fs.doc(db, 'admins', uid));
 }
 export async function login(email, password) {
   const { au, auth } = await initAuth();
