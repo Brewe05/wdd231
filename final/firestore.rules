@@ -1,0 +1,89 @@
+rules_version = '2';
+
+// Who can do what:
+//   Everyone  - read the website, the guest list and seat counts; send ONE new RSVP (never edit or delete).
+//   Admins    - everything. An admin is a login that has a document in the "admins" collection
+//               (created by hand in the Firebase console; nobody can create it from the website).
+//   Private data (emails, phone numbers, messages) is readable by admins only.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function siteDoc() { return /databases/$(database)/documents/public/site; }
+    function guestsDoc() { return /databases/$(database)/documents/public/guests; }
+
+    function maxParty() {
+      return exists(siteDoc()) ? get(siteDoc()).data.get('maxPartySize', 10) : 10;
+    }
+
+    // When "only invited people may RSVP" is on, the name must be on the invited list.
+    function inviteOk(nameKey) {
+      return !(exists(siteDoc()) && get(siteDoc()).data.get('inviteOnly', false) == true)
+        || (exists(guestsDoc()) && get(guestsDoc()).data.keys.get(nameKey, false) == true);
+    }
+
+    match /public/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /photos/{photo} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /private/{doc} {
+      allow read, write: if isAdmin();
+    }
+
+    match /admins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
+    // The public half of a reply: enough to count seats and show the guest list.
+    match /rsvps/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['id', 'name', 'nameKey', 'relationship', 'attending', 'partySize', 'submitted'])
+        && request.resource.data.keys().hasAll(['id', 'name', 'nameKey', 'relationship', 'attending', 'partySize', 'submitted'])
+        && request.resource.data.id == id
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.nameKey == request.resource.data.name.lower()
+        && request.resource.data.relationship in ['immediate', 'extended', 'friend']
+        && request.resource.data.attending in ['yes', 'no']
+        && request.resource.data.partySize is int
+        && (request.resource.data.attending == 'no'
+            ? request.resource.data.partySize == 0
+            : (request.resource.data.partySize >= 1 && request.resource.data.partySize <= maxParty()))
+        && request.resource.data.submitted is string
+        && request.resource.data.submitted.size() <= 40
+        && inviteOk(request.resource.data.nameKey);
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // The private half (email, phone, message). Must be sent together with its public half.
+    match /rsvpPrivate/{id} {
+      allow read: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly(['id', 'email', 'phone', 'reason'])
+        && request.resource.data.keys().hasAll(['id', 'email', 'phone', 'reason'])
+        && request.resource.data.id == id
+        && request.resource.data.email is string
+        && request.resource.data.email.size() <= 200
+        && request.resource.data.email.matches('^[^@ ]+@[^@ ]+\\.[^@ ]+$')
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() <= 40
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() <= 1000
+        && existsAfter(/databases/$(database)/documents/rsvps/$(id));
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+  }
+}

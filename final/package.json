@@ -1,0 +1,9 @@
+{
+  "name": "brent-rebecca-wedding",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Wedding website with an admin editor. No dependencies.",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}
