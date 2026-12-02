@@ -1,5 +1,5 @@
 // Entry point for every public page. Add ?preview=1 to show the admin's unpublished draft.
-import { renderPage } from './render.js';
+import { renderPage, refreshNight } from './render.js';
 import { loadPublishedSite, readDraft, KEYS, forgetRsvpCache } from './store.js';
 import { normalizeSite, CORE_PAGES } from './defaults.js';
 
@@ -10,10 +10,11 @@ const root = document.getElementById('site-root');
 
 let site = null;
 let selected = null;
+let nightOverride = null; // the editor can preview day or night colours
 
 async function draw(keepScroll) {
   const y = window.scrollY;
-  const done = await renderPage(root, site, pageKey, { preview });
+  const done = await renderPage(root, site, pageKey, { preview, night: nightOverride });
   if (!done) return;
   if (keepScroll) window.scrollTo(0, y);
   if (selected) markSelected(selected, false);
@@ -45,8 +46,9 @@ function setupPreview() {
   window.addEventListener('message', (e) => {
     if (e.origin !== window.location.origin || !e.data || typeof e.data !== 'object') return;
     if (e.data.type === 'site') {
+      if (e.data.night !== undefined) nightOverride = e.data.night;
       site = normalizeSite(e.data.site);
-      if (e.data.refreshRsvps) forgetRsvpCache();
+      if (e.data.refreshRsvps) forgetRsvpCache(true);
       draw(true);
     } else if (e.data.type === 'select') {
       markSelected(e.data.id, true);
@@ -79,6 +81,8 @@ function setupPreview() {
   });
   toParent({ type: 'ready', page: pageKey });
 }
+
+window.setInterval(refreshNight, 60000); // switches to the night colours in the evening
 
 (async function start() {
   if (preview) {

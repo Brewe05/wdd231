@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "settings": {
     "brandName": "Brent & Rebecca",
     "monogram": "B&R",
@@ -19,39 +19,51 @@
     "maxPartySize": 10,
     "inviteOnly": false,
     "showGuestContacts": false,
+    "lensUrl": "https://brewe05.github.io/wedding-lense/",
+    "lensLabel": "Wedding Lens",
+    "lensInHeader": true,
+    "lensInFooter": true,
+    "lensNewTab": false,
     "footerCouple": "Brent & Rebecca Welsford · 21 October 2027 · Geko Ridge, Pretoria",
     "footerLinks": [
       {
         "label": "Attributions",
         "href": "details.html#attributions"
-      },
-      {
-        "label": "Project walkthrough video to be added before submission",
-        "href": ""
       }
     ],
-    "copyright": "Brent Welsford. Built by hand with HTML, CSS and JavaScript."
+    "copyright": "Brent & Rebecca Welsford. All rights reserved."
   },
   "theme": {
     "colors": {
-      "green": "#1c5c3b",
-      "greenDark": "#0d2b1c",
-      "greenLight": "#2b7a4b",
-      "greenSoft": "#e4efe8",
-      "red": "#9b2226",
-      "redDark": "#7a1c1f",
-      "redSoft": "#f8e7e7",
-      "cream": "#faf7f2",
-      "white": "#ffffff",
-      "ink": "#1b211d",
-      "muted": "#5a6a60",
-      "line": "#d9e3db",
-      "highlight": "#a8d3b8",
-      "friendSeat": "#e8b4b4"
+      "primary": "#5a5a40",
+      "buttonText": "#ffffff",
+      "background": "#f5f5f0",
+      "card": "#ffffff",
+      "text": "#1a1a1a",
+      "muted": "#6b6b60",
+      "accent": "#b08d57",
+      "darkPrimary": "#c9c99a",
+      "darkButtonText": "#161613",
+      "darkBackground": "#161613",
+      "darkCard": "#24241f",
+      "darkText": "#f5f5f0",
+      "darkMuted": "#a8a89a",
+      "darkAccent": "#d4b57a"
     },
-    "headingFont": "Georgia, \"Times New Roman\", serif",
-    "bodyFont": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
-    "radius": 14
+    "themeMode": "auto",
+    "nightStartHour": 19,
+    "nightEndHour": 6,
+    "headingFont": "classic",
+    "bodyFont": "baskerville",
+    "baseFontSize": 16,
+    "radius": 28,
+    "headingUnderline": "fancy",
+    "backgroundImageUrl": "images/1000184052.webp",
+    "backgroundBlur": 0,
+    "backgroundOpacity": 1,
+    "backgroundVeil": 0.9,
+    "heroOverlay": 0.45,
+    "customCss": ""
   },
   "nav": [
     {
@@ -82,7 +94,10 @@
             "names": "Brent & Rebecca",
             "details": "Thursday, 21 October 2027 · Geko Ridge Wedding Venue, Pretoria",
             "countdown": true,
-            "note": "We are so glad you found your way here. Please tell us whether you can celebrate with us."
+            "note": "",
+            "rsvpButton": "RSVP now",
+            "lensButton": "Share your photos",
+            "scrollCue": true
           }
         },
         {
@@ -122,6 +137,19 @@
             "partyHint": "Include yourself. The venue holds a maximum of {maxSeats} guests.",
             "submitLabel": "Send my RSVP",
             "formNote": "Your reply is saved and shown on the confirmation page."
+          }
+        },
+        {
+          "id": "idx-lens",
+          "type": "lens",
+          "tint": true,
+          "data": {
+            "eyebrow": "On the day",
+            "title": "Capture the day with the Wedding Lens",
+            "body": "Our digital disposable camera. Scan the code, snap photos, record a voice note and leave us a message. Every moment you share is saved for us to treasure.",
+            "buttonLabel": "Open the Wedding Lens",
+            "src": "",
+            "alt": ""
           }
         }
       ]

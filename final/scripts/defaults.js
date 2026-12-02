@@ -9,57 +9,120 @@ export const IMAGE_LIBRARY = [
   'gecko-ridge-wedding-venue-guesthouse-country-wedding-venue-pretoria-c3.webp'
 ].map((f) => 'images/' + f);
 
-/* ---------- Theme ---------- */
+/* ---------- Theme (same system as the Wedding Lens app) ---------- */
+
+export const FONTS = {
+  classic: { label: 'Cormorant Garamond (classic serif)', css: '"Cormorant Garamond", Georgia, serif' },
+  modern: { label: 'Playfair Display (modern serif)', css: '"Playfair Display", Georgia, serif' },
+  baskerville: { label: 'Libre Baskerville (book serif)', css: '"Libre Baskerville", Georgia, serif' },
+  script: { label: 'Dancing Script (handwritten)', css: '"Dancing Script", cursive' },
+  calligraphy: { label: 'Great Vibes (calligraphy)', css: '"Great Vibes", cursive' },
+  minimal: { label: 'Inter (clean sans)', css: '"Inter", system-ui, sans-serif' },
+  montserrat: { label: 'Montserrat (geometric sans)', css: '"Montserrat", system-ui, sans-serif' }
+};
+export const FONT_CHOICES = Object.keys(FONTS).map((value) => ({ value, label: FONTS[value].label }));
 
 export const DEFAULT_THEME = {
   colors: {
-    green: '#1c5c3b', greenDark: '#0d2b1c', greenLight: '#2b7a4b', greenSoft: '#e4efe8',
-    red: '#9b2226', redDark: '#7a1c1f', redSoft: '#f8e7e7',
-    cream: '#faf7f2', white: '#ffffff', ink: '#1b211d', muted: '#5a6a60', line: '#d9e3db',
-    highlight: '#a8d3b8', friendSeat: '#e8b4b4'
+    primary: '#5a5a40', buttonText: '#ffffff', background: '#f5f5f0', card: '#ffffff', text: '#1a1a1a', muted: '#6b6b60', accent: '#b08d57',
+    darkPrimary: '#c9c99a', darkButtonText: '#161613', darkBackground: '#161613', darkCard: '#24241f', darkText: '#f5f5f0', darkMuted: '#a8a89a', darkAccent: '#d4b57a'
   },
-  headingFont: 'Georgia, "Times New Roman", serif',
-  bodyFont: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-  radius: 14
+  themeMode: 'auto', // 'auto' = night colours in the evening, 'day', or 'night'
+  nightStartHour: 19,
+  nightEndHour: 6,
+  headingFont: 'classic',
+  bodyFont: 'baskerville',
+  baseFontSize: 16,
+  radius: 28,
+  headingUnderline: 'fancy', // none | fancy | double | wave
+  backgroundImageUrl: 'images/1000184052.webp',
+  backgroundBlur: 0,
+  backgroundOpacity: 1,
+  backgroundVeil: 0.9, // how much the page colour covers the picture behind the text
+  heroOverlay: 0.45, // darkness over the picture in the top banner
+  customCss: ''
 };
 
 export const COLOR_FIELDS = [
-  { key: 'green', label: 'Main colour', hint: 'Buttons, links, immediate-family seats' },
-  { key: 'greenDark', label: 'Main colour – dark', hint: 'Header, footer and headings' },
-  { key: 'greenLight', label: 'Main colour – light', hint: 'Focus outlines, extended-family cards' },
-  { key: 'greenSoft', label: 'Main colour – pale', hint: 'Shaded sections, welcome box, seating chart' },
-  { key: 'red', label: 'Accent colour', hint: 'Monogram, active menu item, button hover' },
-  { key: 'redDark', label: 'Accent colour – dark', hint: 'Banner gradient, warning text' },
-  { key: 'redSoft', label: 'Accent colour – pale', hint: 'Seat counter and warning boxes' },
-  { key: 'cream', label: 'Page background' },
-  { key: 'white', label: 'Card background' },
-  { key: 'ink', label: 'Body text' },
-  { key: 'muted', label: 'Secondary text' },
-  { key: 'line', label: 'Borders' },
-  { key: 'highlight', label: 'Soft highlight', hint: 'Header subtitle, extended-family seats' },
-  { key: 'friendSeat', label: 'Friend seats' }
+  { key: 'primary', label: 'Accent / buttons' },
+  { key: 'buttonText', label: 'Button text' },
+  { key: 'background', label: 'Page background' },
+  { key: 'card', label: 'Cards & boxes' },
+  { key: 'text', label: 'Main text' },
+  { key: 'muted', label: 'Soft text' },
+  { key: 'accent', label: 'Highlight (gold touches)' }
 ];
+export const darkKey = (k) => 'dark' + k[0].toUpperCase() + k.slice(1);
 
-const base = { cream: '#faf7f2', white: '#ffffff', ink: '#1b211d', muted: '#5a6a60', line: '#d9e3db' };
+const preset = (name, day, night, headingFont, bodyFont) => ({
+  name, headingFont, bodyFont,
+  colors: {
+    primary: day[0], buttonText: day[1], background: day[2], card: day[3], text: day[4], muted: day[5], accent: day[6],
+    darkPrimary: night[0], darkButtonText: night[1], darkBackground: night[2], darkCard: night[3], darkText: night[4], darkMuted: night[5], darkAccent: night[6]
+  }
+});
 export const THEME_PRESETS = [
-  { name: 'Forest & claret (original)', colors: { ...DEFAULT_THEME.colors } },
-  { name: 'Sage & blush', colors: { ...base, green: '#5f7f63', greenDark: '#34483a', greenLight: '#7c9e80', greenSoft: '#e7efe5', red: '#c4727d', redDark: '#9c5260', redSoft: '#f9e9eb', cream: '#fdf8f5', line: '#e2e6df', highlight: '#c9dcc6', friendSeat: '#f0c4ca' } },
-  { name: 'Navy & gold', colors: { ...base, green: '#1f3a68', greenDark: '#0f1f3d', greenLight: '#2f5597', greenSoft: '#e5ebf5', red: '#b8892b', redDark: '#7f5e1c', redSoft: '#f7efdd', cream: '#fbfaf6', ink: '#1a1f2b', muted: '#5b6272', line: '#dde2ea', highlight: '#c9d6ee', friendSeat: '#ecd9a8' } },
-  { name: 'Lavender & rose', colors: { ...base, green: '#6a4c93', greenDark: '#3b2a57', greenLight: '#8a6bb8', greenSoft: '#efe9f7', red: '#c25b7c', redDark: '#93405c', redSoft: '#fbe8ef', cream: '#fbf9fd', ink: '#231d2b', muted: '#665c70', line: '#e3dcea', highlight: '#d6c8ec', friendSeat: '#f1c3d3' } },
-  { name: 'Terracotta & olive', colors: { ...base, green: '#a0522d', greenDark: '#4a2511', greenLight: '#c0703f', greenSoft: '#f6e7dc', red: '#556b2f', redDark: '#3d4f1f', redSoft: '#eaf0dc', cream: '#fcf8f3', ink: '#2a1d16', muted: '#6e5d52', line: '#eadbd0', highlight: '#f0c9a8', friendSeat: '#cddba8' } },
-  { name: 'Black & white', colors: { ...base, green: '#222222', greenDark: '#0b0b0b', greenLight: '#555555', greenSoft: '#eeeeee', red: '#8c7853', redDark: '#5f5038', redSoft: '#f3efe7', cream: '#fafafa', ink: '#151515', muted: '#5f5f5f', line: '#dddddd', highlight: '#cfcfcf', friendSeat: '#d9cdb6' } }
+  preset('Sage & Olive', ['#5a5a40', '#ffffff', '#f5f5f0', '#ffffff', '#1a1a1a', '#6b6b60', '#b08d57'], ['#c9c99a', '#161613', '#161613', '#24241f', '#f5f5f0', '#a8a89a', '#d4b57a'], 'classic', 'baskerville'),
+  preset('Blush Rose', ['#b5657a', '#ffffff', '#fbf3f1', '#ffffff', '#3a2228', '#8a6a70', '#c49a6c'], ['#e9a8b8', '#1d1416', '#1d1416', '#2b1e21', '#fbecef', '#b9969d', '#e0bd90'], 'calligraphy', 'classic'),
+  preset('Navy & Gold', ['#1f3557', '#f3d98b', '#f7f4ec', '#ffffff', '#14213d', '#5f6b80', '#b8913a'], ['#d9b85c', '#0d1626', '#0d1626', '#172238', '#f3eee0', '#9ea8bb', '#e3c777'], 'modern', 'baskerville'),
+  preset('Terracotta', ['#b3542f', '#ffffff', '#f8efe6', '#fffaf5', '#3b2418', '#8b6b5a', '#6f7d4a'], ['#e69a72', '#1c120d', '#1c120d', '#2a1c15', '#f8ebe0', '#b99886', '#a5b27a'], 'script', 'classic'),
+  preset('Forest & Claret', ['#1c5c3b', '#ffffff', '#faf7f2', '#ffffff', '#1b211d', '#5a6a60', '#9b2226'], ['#7fc29a', '#0f1a14', '#0f1a14', '#1a2820', '#eef5f0', '#9db5a6', '#e0777b'], 'classic', 'baskerville'),
+  preset('Black & White', ['#111111', '#ffffff', '#fafafa', '#ffffff', '#111111', '#6b6b6b', '#8c7853'], ['#f2f2f2', '#0b0b0b', '#0b0b0b', '#1a1a1a', '#f2f2f2', '#a0a0a0', '#c9b48a'], 'minimal', 'montserrat')
 ];
 
-export const FONT_CHOICES = [
-  { label: 'Georgia (classic serif)', value: 'Georgia, "Times New Roman", serif' },
-  { label: 'Palatino (elegant serif)', value: '"Palatino Linotype", Palatino, "Book Antiqua", serif' },
-  { label: 'Garamond (book serif)', value: 'Garamond, "EB Garamond", Georgia, serif' },
-  { label: 'Didot (fashion serif)', value: 'Didot, "Bodoni MT", "Times New Roman", serif' },
-  { label: 'Script (handwritten)', value: '"Segoe Script", "Brush Script MT", "Lucida Handwriting", cursive' },
-  { label: 'System sans-serif (clean)', value: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' },
-  { label: 'Trebuchet (friendly sans)', value: '"Trebuchet MS", "Segoe UI", sans-serif' },
-  { label: 'Verdana (wide sans)', value: 'Verdana, Geneva, sans-serif' }
+/** Pictures offered as backgrounds (your own photos, so nothing is loaded from other websites). */
+export const BACKGROUND_PRESETS = [
+  { name: 'Meadow', url: 'images/1000184052.webp' },
+  { name: 'Engagement', url: 'images/1000184109.webp' },
+  { name: 'Proposal', url: 'images/SheSaidYes.webp' },
+  { name: 'The venue', url: 'images/gecko-ridge-wedding-venue-guesthouse-country-wedding-venue-pretoria-c3.webp' },
+  { name: 'Under the tree', url: 'images/after_mission.webp' }
 ];
+
+export function isNightNow(theme, date) {
+  if (theme.themeMode === 'night') return true;
+  if (theme.themeMode === 'day') return false;
+  const h = (date || new Date()).getHours();
+  const start = theme.nightStartHour;
+  const end = theme.nightEndHour;
+  if (start === end) return false;
+  return start < end ? h >= start && h < end : h >= start || h < end;
+}
+
+const num = (v, fallback, min, max) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback);
+
+/** Fills in anything missing and upgrades themes saved by the first version of the website. */
+export function normalizeTheme(raw) {
+  const t = raw && typeof raw === 'object' ? raw : {};
+  let colors = t.colors && typeof t.colors === 'object' ? { ...t.colors } : {};
+  if (colors.green !== undefined && colors.primary === undefined) { // first-version palette
+    const untouched = colors.green === '#1c5c3b' && colors.red === '#9b2226'; // the old default: use the new look
+    colors = untouched ? {} : { primary: colors.green, background: colors.cream, card: colors.white, text: colors.ink, muted: colors.muted, accent: colors.red };
+  }
+  const fontKey = (v, fallback) => {
+    if (FONTS[v]) return v;
+    const first = String(v || '').split(',')[0].replace(/["']/g, '').trim().toLowerCase();
+    if (!first || first === 'system-ui' || first === 'georgia') return fallback; // the first version's defaults
+    return Object.keys(FONTS).find((k) => FONTS[k].css.toLowerCase().includes(first) && first) || fallback;
+  };
+  const out = { ...DEFAULT_THEME, ...t, colors: { ...DEFAULT_THEME.colors } };
+  Object.keys(DEFAULT_THEME.colors).forEach((k) => { if (/^#[0-9a-f]{3,8}$/i.test(colors[k] || '')) out.colors[k] = colors[k]; });
+  out.themeMode = ['auto', 'day', 'night'].includes(t.themeMode) ? t.themeMode : DEFAULT_THEME.themeMode;
+  out.headingFont = fontKey(t.headingFont, DEFAULT_THEME.headingFont);
+  out.bodyFont = fontKey(t.bodyFont, DEFAULT_THEME.bodyFont);
+  out.headingUnderline = ['none', 'fancy', 'double', 'wave'].includes(t.headingUnderline) ? t.headingUnderline : DEFAULT_THEME.headingUnderline;
+  out.baseFontSize = num(t.baseFontSize, DEFAULT_THEME.baseFontSize, 13, 20);
+  out.radius = num(t.radius, DEFAULT_THEME.radius, 0, 48);
+  out.backgroundBlur = num(t.backgroundBlur, DEFAULT_THEME.backgroundBlur, 0, 20);
+  out.backgroundOpacity = num(t.backgroundOpacity, DEFAULT_THEME.backgroundOpacity, 0.05, 1);
+  out.backgroundVeil = num(t.backgroundVeil, DEFAULT_THEME.backgroundVeil, 0, 0.95);
+  out.heroOverlay = num(t.heroOverlay, DEFAULT_THEME.heroOverlay, 0, 0.9);
+  out.nightStartHour = num(t.nightStartHour, DEFAULT_THEME.nightStartHour, 0, 23);
+  out.nightEndHour = num(t.nightEndHour, DEFAULT_THEME.nightEndHour, 0, 23);
+  out.backgroundImageUrl = typeof t.backgroundImageUrl === 'string' ? t.backgroundImageUrl : DEFAULT_THEME.backgroundImageUrl;
+  out.customCss = typeof t.customCss === 'string' ? t.customCss : '';
+  return out;
+}
 
 /* ---------- Block (section) types ---------- */
 // Field kinds: text, textarea, bool, select, number, image, list (with itemFields)
@@ -75,8 +138,9 @@ const factsList = list('facts', 'Fact list', 'Fact', [t('label', 'Label'), t('va
 export const SECTION_TYPES = {
   hero: {
     label: 'Welcome banner', icon: '★', unique: true, tintable: false,
-    fields: [t('eyebrow', 'Small heading'), t('names', 'Names (an “&” is styled automatically)'), t('details', 'Date & place line'), b('countdown', 'Show the countdown'), ta('note', 'Note under the countdown')],
-    defaults: { eyebrow: 'Together with our families', names: '{couple}', details: '{date}', countdown: true, note: '' }
+    fields: [t('eyebrow', 'Small heading'), t('names', 'Names (an “&” is styled automatically)'), t('details', 'Date & place line'), b('countdown', 'Show the countdown'), ta('note', 'Note under the countdown'),
+      t('rsvpButton', 'RSVP button text (empty = no button)'), t('lensButton', 'Wedding Lens button text (empty = no button)'), b('scrollCue', 'Show the little scroll arrow')],
+    defaults: { eyebrow: 'Together with our families', names: '{couple}', details: '{date}', countdown: true, note: '', rsvpButton: 'RSVP now', lensButton: 'Share your photos', scrollCue: true }
   },
   pageHero: {
     label: 'Page banner', icon: '▭', tintable: false,
@@ -95,6 +159,11 @@ export const SECTION_TYPES = {
       formTitle: 'Your reply', attendQuestion: 'Will you be available on {date}?', yesLabel: 'Yes, I will be there', noLabel: 'No, I cannot make it',
       partyHint: 'Include yourself. The venue holds a maximum of {maxSeats} guests.', submitLabel: 'Send my RSVP', formNote: ''
     }
+  },
+  lens: {
+    label: 'Wedding Lens banner', icon: '◎', tintable: true,
+    fields: [t('eyebrow', 'Small heading'), t('title', 'Heading'), ta('body', 'Text'), t('buttonLabel', 'Button text'), img('src', 'Picture (optional)'), t('alt', 'Picture description')],
+    defaults: { eyebrow: 'On the day', title: 'Capture the day with the Wedding Lens', body: 'Our digital disposable camera. Scan the code, snap photos, record a voice note and leave us a message. Every moment you share is saved for us to treasure.', buttonLabel: 'Open the Wedding Lens', src: '', alt: '' }
   },
   text: {
     label: 'Text', icon: '¶', tintable: true,
@@ -178,6 +247,10 @@ export const SETTINGS_GROUPS = [
     { key: 'maxPartySize', label: 'Largest party one reply can bring', kind: 'number', min: 1, max: 50 },
     b('inviteOnly', 'Only people on the invited list may RSVP'),
     b('showGuestContacts', 'Show guests’ phone numbers and emails on the public guest list')] },
+  { title: 'Wedding Lens app (photo sharing)', fields: [
+    t('lensUrl', 'Link to the Wedding Lens app'), t('lensLabel', 'Button text in the menu'),
+    b('lensInHeader', 'Show a Wedding Lens button in the top menu'), b('lensInFooter', 'Show a Wedding Lens link in the footer'),
+    b('lensNewTab', 'Open the app in a new tab')] },
   { title: 'Footer', fields: [
     t('footerCouple', 'Footer line'),
     list('footerLinks', 'Footer links', 'Link', [t('label', 'Text'), t('href', 'Link (leave empty for plain text)')], { label: 'New link', href: '' }),
@@ -199,19 +272,19 @@ export function pageHref(key) {
 /* ---------- Default site (content of the original website) ---------- */
 
 export const DEFAULT_SITE = {
-  version: 1,
+  version: 2,
   settings: {
     brandName: 'Brent & Rebecca', monogram: 'B&R', brandSub: '21 October 2027', fullNames: 'Brent & Rebecca Welsford',
     dateLabel: 'Thursday, 21 October 2027', weddingDate: '2027-10-21T15:00', utcOffset: '+02:00',
     arrivalTime: '14:30', ceremonyTime: '15:00', venueName: 'Geko Ridge Wedding Venue', rsvpBy: '21 August 2027',
     contactEmail: 'brentwelsford@gmail.com', contactPhone: '072 527 3575',
     maxSeats: 60, seatsPerRow: 8, maxPartySize: 10, inviteOnly: false, showGuestContacts: false,
+    lensUrl: 'https://brewe05.github.io/wedding-lense/', lensLabel: 'Wedding Lens', lensInHeader: true, lensInFooter: true, lensNewTab: false,
     footerCouple: 'Brent & Rebecca Welsford · 21 October 2027 · Geko Ridge, Pretoria',
     footerLinks: [
-      { label: 'Attributions', href: 'details.html#attributions' },
-      { label: 'Project walkthrough video to be added before submission', href: '' }
+      { label: 'Attributions', href: 'details.html#attributions' }
     ],
-    copyright: 'Brent Welsford. Built by hand with HTML, CSS and JavaScript.'
+    copyright: 'Brent & Rebecca Welsford. All rights reserved.'
   },
   theme: DEFAULT_THEME,
   nav: [
@@ -226,7 +299,8 @@ export const DEFAULT_SITE = {
         { id: 'idx-hero', type: 'hero', data: {
           eyebrow: 'Together with our families', names: 'Brent & Rebecca',
           details: 'Thursday, 21 October 2027 · Geko Ridge Wedding Venue, Pretoria', countdown: true,
-          note: 'We are so glad you found your way here. Please tell us whether you can celebrate with us.' } },
+          note: '',
+          rsvpButton: 'RSVP now', lensButton: 'Share your photos', scrollCue: true } },
         { id: 'idx-rsvp', type: 'rsvp', anchor: 'rsvp', data: {
           title: 'Welcome — please RSVP',
           intro: 'Every seat at Geko Ridge has a name on it, and we would love yours to be one of them. Fill in the form and we will reserve your place, assign your seat according to how you know us, and add you to the guest list.',
@@ -241,7 +315,10 @@ export const DEFAULT_SITE = {
           formTitle: 'Your reply', attendQuestion: 'Will you be available on 21 October 2027?',
           yesLabel: 'Yes, I will be there', noLabel: 'No, I cannot make it',
           partyHint: 'Include yourself. The venue holds a maximum of {maxSeats} guests.',
-          submitLabel: 'Send my RSVP', formNote: 'Your reply is saved and shown on the confirmation page.' } }
+          submitLabel: 'Send my RSVP', formNote: 'Your reply is saved and shown on the confirmation page.' } },
+        { id: 'idx-lens', type: 'lens', tint: true, data: { eyebrow: 'On the day', title: 'Capture the day with the Wedding Lens',
+          body: 'Our digital disposable camera. Scan the code, snap photos, record a voice note and leave us a message. Every moment you share is saved for us to treasure.',
+          buttonLabel: 'Open the Wedding Lens', src: '', alt: '' } }
       ]
     },
     story: {
@@ -355,7 +432,6 @@ export function clone(v) { return JSON.parse(JSON.stringify(v)); }
 export function normalizeSite(raw) {
   const d = clone(DEFAULT_SITE);
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return d;
-  const theme = raw.theme && typeof raw.theme === 'object' ? raw.theme : {};
   const pages = raw.pages && typeof raw.pages === 'object' && !Array.isArray(raw.pages) ? clone(raw.pages) : {};
   for (const key of Object.keys(CORE_PAGES)) {
     if (!pages[key] || !Array.isArray(pages[key].sections)) pages[key] = d.pages[key];
@@ -369,11 +445,25 @@ export function normalizeSite(raw) {
       data: { ...SECTION_TYPES[s.type].defaults, ...(s.data || {}) }
     }));
   }
+  const settings = { ...d.settings, ...(raw.settings || {}) };
+  if (!(Number(raw.version) >= 2)) { // upgrade a site saved by the first version
+    settings.footerLinks = (settings.footerLinks || []).filter((l) => !/walkthrough video/i.test((l && l.label) || ''));
+    if (/Built by hand with HTML/i.test(settings.copyright || '')) settings.copyright = d.settings.copyright;
+    const home = pages.index;
+    (home ? home.sections : []).forEach((x) => { // the long hero note is repeated in the RSVP introduction
+      if (x.type === 'hero' && /We are so glad you found your way here/.test((x.data || {}).note || '')) x.data.note = '';
+    });
+    if (home && !home.sections.some((x) => x.type === 'lens')) {
+      const at = home.sections.findIndex((x) => x.type === 'rsvp');
+      const lens = clone(d.pages.index.sections.find((x) => x.type === 'lens'));
+      home.sections.splice(at >= 0 ? at + 1 : home.sections.length, 0, lens);
+    }
+  }
   const nav = (Array.isArray(raw.nav) ? raw.nav : d.nav).filter((n) => n && pages[n.page] && n.page !== 'confirm');
   return {
-    version: 1,
-    settings: { ...d.settings, ...(raw.settings || {}) },
-    theme: { ...d.theme, ...theme, colors: { ...d.theme.colors, ...(theme.colors || {}) } },
+    version: 2,
+    settings,
+    theme: normalizeTheme(raw.theme),
     nav,
     pages,
     guests: Array.isArray(raw.guests) ? raw.guests.filter((g) => g && g.name) : d.guests

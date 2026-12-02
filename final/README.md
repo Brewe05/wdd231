@@ -1,19 +1,25 @@
 # Brent & Rebecca — wedding website (with admin editor)
 
-A rebuild of `wdd231/final` that keeps every original feature and adds an admin editor at **`admin.html`**.
+A rebuild of `wdd231/final` that keeps every original feature, looks like a designer-made wedding website, and adds an admin editor at **`admin.html`** that works like the Wedding Lens dashboard.
 
-## Features
-**Guests (same as the original):** RSVP form with a live seat counter; a required "why not" message when someone can't come; a "welcome back" box with your seat; a confirmation page; a countdown; Our Story; the timeline, venue and rules; a guest list with filters and a details popup; a 60-seat chart that fills automatically (immediate family first, then extended family, then friends); a mobile menu.
+## What visitors get
+- A full-screen photo banner with the names, the date, a live countdown, an **RSVP** button and a **Wedding Lens** button.
+- A glass header that turns solid as you scroll, and on phones an app-style **tab bar** at the bottom (RSVP, Our Story, Details, Wedding Lens).
+- **Day and night colours** (automatic by time of day, like the Wedding Lens app), elegant serif headings (the same fonts as the Wedding Lens), a soft background photo, and gentle fade-in animations.
+- The RSVP form with a live seat counter, a required "why not" message when someone can't come, a "welcome back" box with their seat, and a confirmation page.
+- Our Story, a timeline, venue details and rules, a guest list with filters and a details popup, and the 60-seat chart that fills automatically.
+- **A link to the Wedding Lens app** in the header, the banner, a banner block on the home page, the footer, the phone tab bar and the confirmation page. The address is set in the editor under **Settings → Wedding Lens app** (currently `https://brewe05.github.io/wedding-lense/`).
 
-**Admin editor (`admin.html`):**
-- Password login.
-- **Pages & blocks:** drag blocks from the palette onto a page, and drag the ⠿ handles to reorder them (↑/↓ buttons also work, including on touch screens). You can edit, hide, duplicate or delete any block, reorder the top menu, and add new pages.
-- **Live preview** beside the editor, with Desktop, Tablet and Phone sizes. Click a block in the preview to edit it. "Open in new window" shows a preview that also updates live.
-- **Colours & fonts:** colour pickers with hex boxes, ready-made colour schemes, a contrast warning, fonts and corner roundness.
-- **Guests & RSVPs:** add, edit and remove people on the invited list (status, party size, role, contact details, notes). You can see and delete replies sent through the website and export the list as a CSV file.
-- **Photos:** every picture you upload is automatically resized (1600 px at most on the longest side) and saved as **WebP**, shrunk to about 300 KB or less. This applies to JPG, PNG, GIF and SVG files too.
-- **Settings:** names, date, countdown, contact details, seat count, an "invited guests only" RSVP rule, whether phone numbers are shown publicly, the footer, the password, and backup/import/reset.
-- Undo/redo (Ctrl+Z / Ctrl+Y). Unpublished work is saved automatically as a draft. **Publish** makes the changes live.
+## The editor (`admin.html`)
+It has the same look and the same sections as the Wedding Lens dashboard: **Design · Pages · Guests · Settings**.
+- **Design:** Quick Looks (ready-made colour schemes), day and night colours with an "automatic by time" mode, fonts and shape (heading font, body font, heading underline, text size, corner roundness), the **background picture** (your photos, an upload or a link, plus blur, visibility and softening), and an advanced custom-CSS box.
+- **Pages:** drag blocks from the palette onto a page and drag the ⠿ handles to reorder. The ↑/↓ buttons do the same on a phone. Edit, hide, copy or delete any block, reorder the menu, and add new pages.
+- **Live preview** beside the editor with Auto / Day / Night and Desktop / Tablet / Phone switches. Click anything in the preview to edit it.
+- **Guests:** add, edit and remove people on the invited list; see and delete website replies; export a CSV.
+- **Settings:** names, date, contact details, seat count, the "invited guests only" rule, the Wedding Lens link, the footer, **Administrators** (add and remove admins), your password, and backup / import / reset.
+- **Photos:** everything you upload is resized (1600 px at most) and saved as **WebP**, about 300 KB or less.
+- **On a phone** the editor works like the Wedding Lens dashboard: one column, sticky pill tabs, full-width cards, and a floating **Preview** button that opens the live preview full screen. Tap a block in the preview to jump straight to editing it. "Back to editing" returns.
+- Undo/redo (Ctrl+Z / Ctrl+Y). Unpublished work is saved automatically as a draft. **Publish** makes it live.
 
 ## Three ways to run it
 The site picks its mode automatically.
@@ -30,71 +36,59 @@ To turn Firebase off, set `apiKey: ''` in `scripts/firebase-config.js`.
 
 ## Firebase setup (GitHub Pages + Firebase)
 
-The pages stay on GitHub Pages. Only the data (content, invited list, RSVPs, admin login) lives in Firebase. The project is already configured in `scripts/firebase-config.js` (project `brwedding-a983e`). Do these once:
+The pages stay on GitHub Pages. Only the data (content, invited list, RSVPs, admin login) lives in Firebase. The project is configured in `scripts/firebase-config.js` (project `brwedding-a983e`). Do these once:
 
-**1. Turn on the database and login (Firebase console)**
-- **Build → Firestore Database → Create database** (production mode, any nearby region).
-- **Build → Authentication → Get started → Sign-in method → Email/Password → Enable.**
+1. **Database and login (Firebase console):** Build → Firestore Database → Create database (production mode). Build → Authentication → Get started → Email/Password → Enable.
+2. **Security rules:** Firestore Database → Rules → paste the whole of `firestore.rules` → Publish. **Do this again whenever `firestore.rules` changes.**
+3. **First admin:** Authentication → Users → Add user. Copy the User UID. In Firestore, create a collection `admins` with a document whose ID is that UID (any field, for example `ok` = `true`). After that, admins can add and remove other admins in **Settings → Administrators**. You cannot remove yourself, so there is always at least one admin.
+4. **Allowed domain:** Authentication → Settings → Authorized domains → add `brewe05.github.io`.
+5. **Upload the site:** copy this folder into the `final/` folder of your `wdd231` repository, then open `https://brewe05.github.io/wdd231/final/admin.html`.
+6. **First login:** log in and press **Publish** once. Until you publish, visitors see the starter content from `data/site.json`.
+7. **(Recommended)** Google Cloud console → APIs & Services → Credentials → your browser key → restrict it to the website `https://brewe05.github.io/*`.
 
-**2. Publish the security rules** (they are what protects your guests' data)
-- Firestore Database → **Rules** tab → delete everything → paste the whole of `firestore.rules` → **Publish**.
-
-**3. Create your admin account**
-- Authentication → **Users → Add user** (your email and a strong password).
-- Copy that user's **User UID**.
-- Firestore Database → **Start collection** → ID `admins` → Document ID = the User UID you copied → add any field (for example `ok` = `true`) → Save.
-- This is what makes an account an admin. This first one has to be made by hand; after that, any admin can add or remove other admins from the editor (**Settings → Administrators**: enter the new admin's email and a temporary password). You cannot remove yourself, so there is always at least one admin. Removing an admin takes away their rights; their login stays but cannot change anything.
-
-**4. Allow your GitHub Pages address**
-- Authentication → **Settings → Authorized domains → Add domain** → `brewe05.github.io`.
-
-**5. Upload the site to GitHub**
-- Copy the contents of this folder into the `final/` folder of your `wdd231` repository (replace the old files and delete the old `styles/small.css`, `styles/large.css`, `styles/normalize.css` and `scripts/wedding*.js`). You don't need `server.js`, `package.json` or `.gitignore` there, but they do no harm.
-- Wait for GitHub Pages to update, then open https://brewe05.github.io/wdd231/final/admin.html
-
-**6. First login**
-- Log in with your admin email and password, check everything in the preview, then press **Publish**. This copies the content into Firebase. Until you do, visitors see the starter content from `data/site.json`.
-
-**7. (Recommended) Restrict the API key**
-- Google Cloud console → APIs & Services → Credentials → your browser key → Application restrictions → **Websites** → add `https://brewe05.github.io/*`. The key is not a secret, but this stops other sites using your quota.
+### Keeping Firebase's free limits safe
+The site is built to use as few reads, writes and connections as possible:
+- **No real-time listeners.** Every read is a one-off request, and the connection to Firestore is closed a few seconds after the last one.
+- **One document for the whole site.** The content and the invited list are a single document, so a page view costs 1 read, and a visitor who clicks around within 5 minutes costs none (the browser keeps a copy).
+- **Replies are only fetched where they are shown** (the RSVP page, the guest list and seating chart, the confirmation page). Pages like Our Story never fetch them.
+- **After the first visit, only new replies are fetched.** When an admin deletes a reply, visitors fetch the list once more.
+- **Uploaded photos are cached in the browser for good**, because they never change.
+- **Editor:** opening it reads only the site and your admin record. Replies (2 reads each) load only when you open the Guests tab, and are reused for 5 minutes. **Publish writes 2 documents, and nothing at all when nothing changed.**
+- A wedding-sized site uses a small fraction of the free daily quota. You can see usage in the Firebase console under Usage.
 
 ### What visitors can and cannot do
 - **Can:** read the website, see the guest list (names, seats, notes), and send **one new RSVP** with valid details.
-- **Cannot:** change or delete anything, or read other people's emails, phone numbers or RSVP messages. Those are stored separately and only admins can read them.
-- Guests' phone numbers and emails on the invited list are also kept private unless you turn on "Show guests' phone numbers and emails" in Settings.
-- Wrong passwords are limited by Firebase itself. "Forgot password?" on the login screen sends a reset email.
+- **Cannot:** change or delete anything, or read other people's emails, phone numbers or RSVP messages (those are stored separately and only admins can read them).
+- Phone numbers and emails on the invited list stay private unless you turn on "Show guests' phone numbers and emails" in Settings.
 
 ### Limits to know about (free plan)
-- **"The venue is full" is checked in the visitor's browser only.** Firebase's free plan has no server code, so a technically skilled person could send an RSVP that goes over your seat count. The admin screen warns you when more people are attending than there are seats, and you can delete a reply.
-- **The "only invited people may RSVP" rule is enforced by Firebase itself,** using the names from your last Publish. After you add someone to the list, press Publish so they can reply.
-- Anyone can send RSVPs, so a spammer could fill the list with fake ones. You can delete them in the editor. Firebase has no rate limit without extra services.
-- Free-plan usage limits are far above what a wedding site needs, but check Firebase's current limits.
-- Uploaded photos are stored in Firestore (about 300 KB each) rather than Firebase Storage, which needs a paid plan.
-- Back up your content from time to time: **Settings → Download backup**.
+- **"The venue is full" is checked in the visitor's browser only.** The free plan has no server code, so a technically skilled person could overbook. The editor warns you when more people are attending than there are seats, and you can delete a reply.
+- **"Only invited people may RSVP" is enforced by Firebase itself**, using the names from your last Publish. After adding someone to the list, press Publish so they can reply.
+- Anyone can send RSVPs, so spam is possible. You can delete fake ones in the editor.
+- Changes you publish can take up to **5 minutes** to appear for visitors who already opened the site, because their browser keeps a copy to save reads.
+- Uploaded photos are stored in Firestore (about 300 KB each) because Firebase Storage needs a paid plan.
+- Back up from time to time: **Settings → Download backup**.
 
-### Testing the rules on your own computer (optional)
-`firebase.json` is set up for the Firebase emulator, so you can try everything without touching your real project. It needs Node and Java 11+:
+### Trying it on your own computer (optional)
+`firebase.json` is set up for the Firebase emulator, so you can test without touching your real project. It needs Node and Java 11+:
 ```
 npx firebase-tools emulators:start --only firestore,auth --project demo-brwedding
 ```
-Then serve this folder with any static web server and open the pages with `?emulator=1` on `localhost`. This only works on localhost.
+Serve this folder with any static web server and open pages with `?emulator=1` on `localhost`. This only works on localhost.
 
 ---
 
 ## Server mode (optional, without Firebase)
-Needs Node.js 18 or newer. There is nothing to install.
+Needs Node.js 18 or newer; nothing to install. Set `apiKey: ''` in `scripts/firebase-config.js`, then:
 ```
 node server.js
 ```
-Open http://localhost:8080/ for the site and http://localhost:8080/admin.html for the editor. Set `apiKey: ''` in `scripts/firebase-config.js` first.
-- Create the admin password **on the computer running the server** (first-time setup only works from localhost), or start the server with `ADMIN_PASSWORD=yourpassword`.
-- Data is stored in `data/`: `site.json`, `rsvps.json` and `admin.json` (the hashed password). The server never serves these files directly.
-- Options: `PORT=8080`, and `HOST=0.0.0.0` to allow other devices. For a public site, put it behind HTTPS. Back up `data/` regularly.
+Site: http://localhost:8080/ · Editor: http://localhost:8080/admin.html. Create the admin password on the computer running the server (or start with `ADMIN_PASSWORD=yourpassword`). Data is in `data/` (`site.json`, `rsvps.json`, `admin.json`), which the server never serves directly. Options: `PORT`, `HOST=0.0.0.0`. Use HTTPS for a public site and back up `data/`.
 
 ## Static mode
-With no Firebase and no server, the editor runs in "Local mode": your edits are saved in your browser, and **Publish downloads `site.json`**. Replace `data/site.json` with that file and push it. RSVPs are saved only on each guest's own device. `data/site.json` is public, including the invited list's contact details.
+With no Firebase and no server, the editor runs in "Local mode": edits are saved in your browser, and **Publish downloads `site.json`**. Replace `data/site.json` with that file and push it. RSVPs are saved only on each guest's own device. `data/site.json` is public.
 
 > The pages use JavaScript modules, so open them through a web server or GitHub Pages, not by double-clicking the HTML files.
 
 ## Files
-`index.html`, `story.html`, `details.html`, `rsvp_recieved.html`, `page.html` (pages you add) and `admin.html` · `scripts/` (`defaults.js` content and block types, `core.js` seating and formatting, `render.js` page building, `store.js` data, `fb.js` Firebase, `firebase-config.js`, `site.js`, `admin.js`) · `styles/site.css`, `styles/admin.css` · `firestore.rules`, `firebase.json` · `server.js`.
+`index.html`, `story.html`, `details.html`, `rsvp_recieved.html`, `page.html` (pages you add) and `admin.html` · `scripts/` (`defaults.js` content, blocks and themes, `core.js` seating and formatting, `render.js` page building, `store.js` data, `fb.js` Firebase, `firebase-config.js`, `site.js`, `admin.js`) · `styles/` (`site.css`, `admin.css`, `fonts.css`) · `fonts/` (self-hosted, the same families as the Wedding Lens) · `firestore.rules`, `firebase.json` · `server.js`.

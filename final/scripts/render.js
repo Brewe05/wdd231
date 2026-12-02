@@ -3,26 +3,89 @@ import {
   esc, inline, rich, safeUrl, setTokens, fillTokens, normName, REL_LABELS,
   mergeGuests, buildPlan, seatsNeeded, seatSentence, checkRsvp
 } from './core.js';
-import { pageHref, SECTION_TYPES } from './defaults.js';
+import { pageHref, SECTION_TYPES, FONTS, darkKey, isNightNow } from './defaults.js';
 import { getAllRsvps, getMyReplies, submitRsvp, getVisits, bumpVisits, newId, forgetRsvpCache, preloadPhotos, photoSrc } from './store.js';
 
 const $ = (s, c) => (c || document).querySelector(s);
 const $$ = (s, c) => Array.from((c || document).querySelectorAll(s));
-const kebab = (k) => k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
 const safeSrc = (src) => (/^\s*javascript:/i.test(String(src || '')) ? '' : photoSrc(src));
 
-export function applyTheme(theme, el) {
-  const target = el || document.documentElement;
-  Object.entries(theme.colors || {}).forEach(([k, v]) => {
-    if (/^#[0-9a-f]{3,8}$/i.test(v)) target.style.setProperty('--' + kebab(k), v);
-  });
-  if (theme.headingFont) target.style.setProperty('--serif', theme.headingFont);
-  if (theme.bodyFont) target.style.setProperty('--sans', theme.bodyFont);
-  if (Number.isFinite(Number(theme.radius))) target.style.setProperty('--radius', Number(theme.radius) + 'px');
-  const meta = $('meta[name="theme-color"]');
-  if (meta && theme.colors && theme.colors.greenDark) meta.setAttribute('content', theme.colors.greenDark);
+/* ---------- small icons (stroke style, like the Wedding Lens app) ---------- */
+
+const ICONS = {
+  heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+  book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  pin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+  camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+  star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
+  arrow: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>'
+};
+const icon = (name) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.star}</svg>`;
+const ORNAMENT = `<div class="ornament" aria-hidden="true"><span></span>${icon('heart')}<span></span></div>`;
+const PAGE_ICONS = { index: 'heart', story: 'book', details: 'pin' };
+
+/** The link to the Wedding Lens app, or null when none is set. */
+function lensInfo(site) {
+  const s = site.settings;
+  const href = String(s.lensUrl || '').trim();
+  if (!/^https?:\/\//i.test(href)) return null;
+  return { href: esc(href), attrs: s.lensNewTab ? ' target="_blank" rel="noopener"' : '', label: esc(s.lensLabel || 'Wedding Lens') };
 }
 
+function cssUrl(src) {
+  const s = String(src || '').trim();
+  if (!s || /^\s*(javascript|vbscript):/i.test(s)) return '';
+  const resolved = photoSrc(s).replace(/["\\\r\n]/g, '');
+  if (!resolved || /^(https?:|data:|blob:)/i.test(resolved)) return resolved;
+  try { return new URL(resolved, document.baseURI).href; } catch (e) { return ''; } // relative to the page, not the stylesheet
+}
+
+/** Pushes the theme into CSS variables (the same approach as the Wedding Lens app). */
+export function applyTheme(theme, night, el) {
+  const root = el || document.documentElement;
+  const c = theme.colors;
+  const pick = (k) => (night ? c[darkKey(k)] : c[k]);
+  const set = (name, value) => root.style.setProperty(name, value);
+  set('--primary', pick('primary'));
+  set('--on-primary', pick('buttonText'));
+  set('--bg', pick('background'));
+  set('--card', pick('card'));
+  set('--text', pick('text'));
+  set('--muted', pick('muted'));
+  set('--accent', pick('accent'));
+  set('--heading-font', (FONTS[theme.headingFont] || FONTS.classic).css);
+  set('--body-font', (FONTS[theme.bodyFont] || FONTS.baskerville).css);
+  set('--radius', theme.radius + 'px');
+  root.style.fontSize = theme.baseFontSize + 'px';
+  root.style.colorScheme = night ? 'dark' : 'light';
+  root.dataset.night = night ? '1' : '0';
+  root.dataset.underline = theme.headingUnderline;
+  const url = cssUrl(theme.backgroundImageUrl);
+  set('--bg-image', url ? `url("${url}")` : 'none');
+  set('--bg-blur', theme.backgroundBlur + 'px');
+  set('--bg-opacity', String(theme.backgroundOpacity));
+  set('--veil', String(theme.backgroundVeil));
+  set('--hero-overlay', String(theme.heroOverlay));
+  root.classList.toggle('has-bg', !!url);
+  if (!el) {
+    const meta = $('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', pick('background'));
+    let style = document.getElementById('admin-custom-css');
+    if (!style) { style = document.createElement('style'); style.id = 'admin-custom-css'; document.head.appendChild(style); }
+    const css = String(theme.customCss || '').replace(/<\/style/gi, '');
+    if (style.textContent !== css) style.textContent = css;
+  }
+}
+
+let lastTheme = null; // { theme, night } so the page can switch to night colours without a reload
+export function refreshNight() {
+  if (!lastTheme || lastTheme.forced != null) return;
+  const night = isNightNow(lastTheme.theme);
+  if (night !== lastTheme.night) { lastTheme.night = night; applyTheme(lastTheme.theme, night); }
+}
+
+const NEEDS_RSVPS = new Set(['rsvp', 'guestList', 'seatingChart', 'confirm']);
 let cleanups = [];
 let ticket = 0;
 
@@ -30,7 +93,10 @@ let ticket = 0;
 export async function renderPage(root, site, pageKey, opts) {
   const options = opts || {};
   const mine = ++ticket;
-  const [rsvps] = await Promise.all([getAllRsvps(), preloadPhotos(site)]);
+  // Replies are only fetched for pages that show them (RSVP form, guest list, seating chart, confirmation).
+  const pageData = site.pages[pageKey];
+  const wantsRsvps = !!pageData && pageData.sections.some((x) => !x.hidden && NEEDS_RSVPS.has(x.type));
+  const [rsvps] = await Promise.all([wantsRsvps ? getAllRsvps() : Promise.resolve([]), preloadPhotos(site)]);
   if (mine !== ticket) return false;
 
   cleanups.forEach((fn) => { try { fn(); } catch (e) { /* ignore */ } });
@@ -38,7 +104,9 @@ export async function renderPage(root, site, pageKey, opts) {
 
   const page = site.pages[pageKey];
   setTokens(site.settings);
-  applyTheme(site.theme);
+  const night = options.night != null ? !!options.night : isNightNow(site.theme);
+  applyTheme(site.theme, night);
+  lastTheme = { theme: site.theme, night, forced: options.night != null ? night : null };
   document.title = page ? fillTokens(page.title) : 'Page not found';
 
   const guests = mergeGuests(site.guests, rsvps);
@@ -57,48 +125,65 @@ export async function renderPage(root, site, pageKey, opts) {
   } else {
     body = sections.map((s) => renderSection(s, ctx)).join('');
   }
-  root.innerHTML = header(site, pageKey) + `<main id="main">${body}</main>` + footer(site);
+  const firstType = sections[0] && sections[0].type;
+  const hasHero = !page || firstType === 'hero' || firstType === 'pageHero' || firstType === 'confirm';
+  root.innerHTML = '<div class="bg-image" aria-hidden="true"></div><div class="bg-veil" aria-hidden="true"></div>' +
+    `<div class="site">${header(site, pageKey, hasHero)}<main id="main">${body}</main>${footer(site)}</div>${bottomNav(site, pageKey)}`;
 
-  initNav(root);
+  initChrome(root, ctx);
   initCountdown(root, site);
   initRsvp(root, ctx);
   initGuestList(root, ctx);
   initChart(root, ctx);
   await initConfirm(root, ctx);
+  initReveal(root, ctx);
   return true;
 }
 
-/* ---------- Header & footer ---------- */
+/* ---------- Header, footer & mobile bar ---------- */
 
-function header(site, pageKey) {
+function header(site, pageKey, hasHero) {
   const s = site.settings;
+  const L = lensInfo(site);
   const items = site.nav.filter((n) => n.show !== false && site.pages[n.page]).map((n) =>
     `<li><a href="${pageHref(n.page)}"${n.page === pageKey ? ' aria-current="page"' : ''}>${esc(fillTokens(n.label))}</a></li>`).join('');
+  const pill = L && s.lensInHeader !== false
+    ? `<a class="lens-pill" href="${L.href}"${L.attrs}>${icon('camera')}<span>${L.label}</span></a>` : '';
   return `<a class="skip-link" href="#main">Skip to main content</a>
-  <header class="site-header">
-    <div class="wrap header-inner">
-      <div class="header-bar">
-        <a class="brand" href="index.html">
-          <span class="brand-mark" aria-hidden="true">${esc(s.monogram)}</span>
-          <span class="brand-text"><span class="brand-name">${esc(s.brandName)}</span><span class="brand-sub">${esc(fillTokens(s.brandSub))}</span></span>
-        </a>
-        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
-          <span aria-hidden="true">&#9776;</span><span class="visually-hidden">Menu</span>
-        </button>
-      </div>
+  <header class="site-header${hasHero ? ' has-hero' : ''}">
+    <div class="header-inner">
+      <a class="brand" href="index.html" aria-label="${esc(s.brandName)} – home">
+        <span class="brand-mark" aria-hidden="true">${esc(s.monogram)}</span>
+        <span class="brand-text"><span class="brand-name">${esc(s.brandName)}</span><span class="brand-sub">${esc(fillTokens(s.brandSub))}</span></span>
+      </a>
       <nav class="site-nav" id="site-nav" aria-label="Main"><ul>${items}</ul></nav>
+      ${pill}
     </div>
   </header>`;
 }
 
+/** Phone-style tab bar, like the Wedding Lens app. */
+function bottomNav(site, pageKey) {
+  const L = lensInfo(site);
+  const items = site.nav.filter((n) => n.show !== false && site.pages[n.page]).map((n) =>
+    `<a href="${pageHref(n.page)}"${n.page === pageKey ? ' aria-current="page"' : ''}>${icon(PAGE_ICONS[n.page] || 'star')}<span>${esc(fillTokens(n.label))}</span></a>`);
+  if (L) items.push(`<a href="${L.href}"${L.attrs}>${icon('camera')}<span>${L.label}</span></a>`);
+  return `<nav class="bottom-nav" aria-label="Quick menu">${items.join('')}</nav>`;
+}
+
 function footer(site) {
   const s = site.settings;
+  const L = lensInfo(site);
   const links = (s.footerLinks || []).filter((l) => l && l.label).map((l) => (l.href
     ? `<li><a href="${esc(safeUrl(l.href))}">${inline(l.label)}</a></li>`
-    : `<li><span class="video-note">${inline(l.label)}</span></li>`)).join('');
+    : `<li><span>${inline(l.label)}</span></li>`));
+  if (L && s.lensInFooter !== false) links.push(`<li><a href="${L.href}"${L.attrs}>${icon('camera')} ${L.label}</a></li>`);
   return `<footer class="site-footer"><div class="wrap footer-inner">
+      <div class="footer-mark" aria-hidden="true">${esc(s.monogram)}</div>
+      <p class="footer-names">${inline(s.brandName)}</p>
+      ${ORNAMENT}
       <p class="footer-couple">${inline(s.footerCouple)}</p>
-      ${links ? `<ul class="footer-links">${links}</ul>` : ''}
+      ${links.length ? `<ul class="footer-links">${links.join('')}</ul>` : ''}
       <p class="footer-copy">&copy; ${new Date().getFullYear()} ${inline(s.copyright)}</p>
     </div></footer>`;
 }
@@ -107,11 +192,13 @@ function footer(site) {
 
 function attrs(sec, ctx, cls) {
   const label = SECTION_TYPES[sec.type] ? SECTION_TYPES[sec.type].label : sec.type;
-  const anchor = sec.anchor ? ` id="${esc(sec.anchor)}"` : '';
+  const anchorId = sec.anchor || (sec.type === 'rsvp' ? 'rsvp' : '');
+  const anchor = anchorId ? ` id="${esc(anchorId)}"` : '';
   const preview = ctx.preview ? ` data-section-label="${esc(label)}"` : '';
   return `class="${cls}${sec.tint ? ' section--tint' : ''}"${anchor} data-section-id="${esc(sec.id)}"${preview}`;
 }
 const title = (text, tag) => (text ? `<${tag || 'h2'} class="section__title">${inline(text)}</${tag || 'h2'}>` : '');
+const eyebrow = (text) => (text ? `<p class="eyebrow">${inline(text)}</p>` : '');
 const lead = (text) => (text ? `<div class="section__lead">${rich(text)}</div>` : '');
 const facts = (list) => (list && list.length ? `<dl class="event-facts">${list.map((f) =>
   `<div><dt>${inline(f.label)}</dt><dd>${inline(f.value)}</dd></div>`).join('')}</dl>` : '');
@@ -122,20 +209,51 @@ const figure = (src, alt, caption, cls) => (safeSrc(src) ? `<figure class="${cls
 const RENDERERS = {
   hero(sec, ctx, d) {
     const names = inline(d.names).replace(/ &amp; /g, ' <span class="amp">&amp;</span> ');
+    const L = lensInfo(ctx.site);
+    const rsvpSec = ((ctx.site.pages.index || {}).sections || []).find((x) => x.type === 'rsvp' && !x.hidden);
+    const rsvpHref = rsvpSec ? (ctx.pageKey === 'index' ? '' : pageHref('index')) + '#' + (rsvpSec.anchor || 'rsvp') : '';
+    const actions = [
+      d.rsvpButton && rsvpHref ? `<a class="btn btn--light" href="${esc(rsvpHref)}">${inline(d.rsvpButton)}</a>` : '',
+      d.lensButton && L ? `<a class="btn btn--glass" href="${L.href}"${L.attrs}>${icon('camera')} ${inline(d.lensButton)}</a>` : ''
+    ].join('');
     return `<section ${attrs(sec, ctx, 'hero')}>
-      ${d.eyebrow ? `<p class="hero__eyebrow">${inline(d.eyebrow)}</p>` : ''}
-      <h1 class="hero__names">${names}</h1>
-      ${d.details ? `<p class="hero__details">${inline(d.details)}</p>` : ''}
-      ${d.countdown ? '<ul class="countdown" data-countdown aria-label="Countdown to the wedding day"></ul>' : ''}
-      ${d.note ? `<p class="hero__note">${inline(d.note)}</p>` : ''}
+      <div class="hero__inner">
+        <div class="hero__top">
+          ${d.eyebrow ? `<p class="hero__eyebrow">${inline(d.eyebrow)}</p>` : ''}
+          <h1 class="hero__names">${names}</h1>
+          ${ORNAMENT}
+          ${d.details ? `<p class="hero__details">${inline(d.details)}</p>` : ''}
+        </div>
+        <div class="hero__bottom">
+          ${d.countdown ? '<ul class="countdown" data-countdown aria-label="Countdown to the wedding day"></ul>' : ''}
+          ${d.note ? `<p class="hero__note">${inline(d.note)}</p>` : ''}
+          ${actions ? `<div class="hero__actions">${actions}</div>` : ''}
+        </div>
+      </div>
+      ${d.scrollCue ? `<button class="scroll-cue" type="button" data-scroll-cue aria-label="Scroll down">${icon('chevron')}</button>` : ''}
     </section>`;
   },
   pageHero(sec, ctx, d) {
     return `<section ${attrs(sec, ctx, 'page-hero')}><div class="wrap">
       ${d.eyebrow ? `<p class="hero__eyebrow">${inline(d.eyebrow)}</p>` : ''}
       <h1 class="page-hero__title">${inline(d.title)}</h1>
+      ${ORNAMENT}
       ${d.lead ? `<p class="page-hero__lead">${inline(d.lead)}</p>` : ''}
     </div></section>`;
+  },
+  lens(sec, ctx, d) {
+    const L = lensInfo(ctx.site);
+    const art = safeSrc(d.src)
+      ? `<img src="${esc(safeSrc(d.src))}" alt="${esc(fillTokens(d.alt))}" loading="lazy" decoding="async">`
+      : `<div class="lens-art" aria-hidden="true"><span class="lens-art__ring lens-art__ring--1"></span><span class="lens-art__ring lens-art__ring--2"></span><span class="lens-art__core">${icon('camera')}</span></div>`;
+    return `<section ${attrs(sec, ctx, 'section lens-section')}><div class="wrap"><div class="lens-card">
+      <div class="lens-card__text">
+        ${eyebrow(d.eyebrow)}${title(d.title)}${rich(d.body)}
+        ${L && d.buttonLabel ? `<a class="btn btn--primary btn--inline" href="${L.href}"${L.attrs}>${icon('camera')} ${inline(d.buttonLabel)} ${icon('arrow')}</a>` : ''}
+        ${!L && ctx.preview ? '<p class="hint">Add the Wedding Lens link under Settings → Wedding Lens app to show the button.</p>' : ''}
+      </div>
+      <div class="lens-card__art">${art}</div>
+    </div></div></section>`;
   },
   rsvp(sec, ctx, d) {
     const s = ctx.site.settings;
@@ -203,7 +321,7 @@ const RENDERERS = {
   storyBlock(sec, ctx, d) {
     return `<section ${attrs(sec, ctx, 'story-section')}><div class="wrap">
       <article class="story-block${d.side === 'right' ? ' story-block--reverse' : ''}">
-        ${figure(d.src, d.alt, d.caption, 'story-figure box')}
+        ${figure(d.src, d.alt, d.caption, 'story-figure')}
         <div class="story-text">${d.title ? `<h2>${inline(d.title)}</h2>` : ''}${rich(d.body)}</div>
       </article></div></section>`;
   },
@@ -272,6 +390,7 @@ const RENDERERS = {
         <p class="confirm-actions">
           <a class="btn btn--primary" href="${pageHref('details')}">${inline(d.seatingButton)}</a>
           <a class="btn btn--ghost" href="${pageHref('index')}">${inline(d.backButton)}</a>
+          ${lensInfo(ctx.site) ? `<a class="btn btn--ghost" href="${lensInfo(ctx.site).href}"${lensInfo(ctx.site).attrs}>${icon('camera')} ${lensInfo(ctx.site).label}</a>` : ''}
         </p>
       </div></section></div>`;
   }
@@ -285,20 +404,32 @@ function renderSection(sec, ctx) {
 
 /* ---------- Behaviour ---------- */
 
-function initNav(root) {
-  const btn = $('.nav-toggle', root);
-  const nav = $('#site-nav', root);
-  if (!btn || !nav) return;
-  btn.addEventListener('click', () => {
-    const open = nav.classList.toggle('is-open');
-    btn.setAttribute('aria-expanded', String(open));
-  });
-  nav.addEventListener('click', (e) => {
-    if (e.target.closest('a') && window.matchMedia('(max-width:47.99em)').matches) {
-      nav.classList.remove('is-open');
-      btn.setAttribute('aria-expanded', 'false');
-    }
-  });
+function initChrome(root, ctx) {
+  const header = $('.site-header', root);
+  if (header) {
+    const onScroll = () => header.classList.toggle('is-solid', !header.classList.contains('has-hero') || window.scrollY > 24);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    cleanups.push(() => window.removeEventListener('scroll', onScroll));
+  }
+  const cue = $('[data-scroll-cue]', root);
+  if (cue) {
+    cue.addEventListener('click', () => {
+      const next = cue.closest('section').nextElementSibling;
+      if (next) next.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    });
+  }
+}
+
+/** Sections fade up as they scroll into view (not in the editor preview, and not for people who prefer less motion). */
+function initReveal(root, ctx) {
+  if (ctx.preview || !('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const targets = $$('.section > .wrap, .story-block, .page-hero .wrap, .lens-card, .site-footer .wrap', root);
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); } });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+  targets.forEach((el) => { el.setAttribute('data-reveal', ''); io.observe(el); });
+  cleanups.push(() => io.disconnect());
 }
 
 export function weddingTime(settings) {

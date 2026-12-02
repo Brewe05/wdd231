@@ -1,6 +1,6 @@
 // Admin editor: login, drag-and-drop page building, colours, guest list and live preview.
 import {
-  SECTION_TYPES, SETTINGS_GROUPS, COLOR_FIELDS, THEME_PRESETS, FONT_CHOICES, IMAGE_LIBRARY,
+  SECTION_TYPES, SETTINGS_GROUPS, COLOR_FIELDS, THEME_PRESETS, FONT_CHOICES, FONTS, BACKGROUND_PRESETS, IMAGE_LIBRARY, darkKey,
   DEFAULT_SITE, DEFAULT_THEME, TOKEN_HELP, CORE_PAGES, pageHref, normalizeSite, clone
 } from './defaults.js';
 import { REL_LABELS, mergeGuests, buildPlan, seatsNeeded, normName, seatSentence } from './core.js';
@@ -30,11 +30,43 @@ function h(tag, props, ...children) {
   return el;
 }
 
+/* ---------- icons (same style as the Wedding Lens dashboard) ---------- */
+const ICON_PATHS = {
+  palette: '<circle cx="13.5" cy="6.5" r=".6"/><circle cx="17.5" cy="10.5" r=".6"/><circle cx="8.5" cy="7.5" r=".6"/><circle cx="6.5" cy="12.5" r=".6"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.75 1.5-1.5 0-.39-.15-.74-.39-1.04-.23-.29-.38-.63-.38-1.04 0-.83.67-1.5 1.5-1.5H16c3.31 0 6-2.69 6-6 0-4.96-4.48-9-10-9z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  type: '<polyline points="4 7 4 4 20 4 20 7"/><line x1="9" x2="15" y1="20" y2="20"/><line x1="12" x2="12" y1="4" y2="20"/>',
+  image: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
+  code: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+  layout: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  eye: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>'
+};
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', 'ico');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.8');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.innerHTML = ICON_PATHS[name] || '';
+  return svg;
+}
+const isPhone = () => window.matchMedia('(max-width:900px)').matches;
+const VIEWS = ['theme', 'pages', 'guests', 'settings'];
+function initialView() {
+  try { const v = localStorage.getItem('wedding.adminTab'); return VIEWS.includes(v) ? v : 'theme'; } catch (e) { return 'theme'; }
+}
+
 const PAGE_NAMES = { index: 'Home (RSVP)', story: 'Our Story', details: 'Details & Seating', confirm: 'Thank-you page (after RSVP)' };
 const pageName = (key) => PAGE_NAMES[key] || ((S.site.nav.find((n) => n.page === key) || {}).label) || S.site.pages[key].title || key;
 
 const S = {
-  mode: 'static', site: null, publishedJson: '', page: 'index', view: 'pages', open: null, device: 'desktop',
+  mode: 'static', site: null, publishedJson: '', page: 'index', view: initialView(), previewNight: null, open: null, device: 'desktop',
   undo: [], redo: [], lastKey: null, lastAt: 0, rsvps: [], rsvpError: '', admins: [], me: null, adminsError: '', guestQuery: '', guestRel: 'all', editingGuest: null
 };
 const openItems = new WeakSet();
@@ -170,10 +202,10 @@ async function startApp() {
   badge.classList.toggle('is-local', S.mode === 'static');
   badge.title = S.mode === 'static' ? 'Static hosting: Publish downloads site.json to upload.' : 'Publishing updates the live website.';
   wireChrome();
-  renderPanel();
+  setView(S.view);
+  setPane("editor");
   loadPreview(true);
   updateStatus();
-  loadRsvps();
 }
 
 function wireChrome() {
@@ -195,11 +227,17 @@ function wireChrome() {
     writeDraft(S.site);
     window.open(previewSrc(), 'wedding-preview');
   });
-  $$('.mobile-switch button').forEach((b) => b.addEventListener('click', () => {
-    $('#workspace').dataset.pane = b.dataset.pane;
-    $$('.mobile-switch button').forEach((x) => x.classList.toggle('is-active', x === b));
-    fitPreview();
+  $$('#night-seg button').forEach((b) => b.addEventListener('click', () => {
+    S.previewNight = b.dataset.night === 'auto' ? null : b.dataset.night === 'night';
+    $$('#night-seg button').forEach((x) => x.classList.toggle('is-active', x === b));
+    sendPreview();
   }));
+  const TAB_ICONS = { theme: 'palette', pages: 'layout', guests: 'users', settings: 'settings' };
+  $$('#tabs button').forEach((b) => b.prepend(icon(TAB_ICONS[b.dataset.view])));
+  $('#fab-preview').prepend(icon('eye'));
+  $('#fab-preview').addEventListener('click', () => setPane('preview'));
+  $('#fab-back').addEventListener('click', () => setPane('editor'));
+  window.matchMedia('(max-width:900px)').addEventListener('change', () => { setPane('editor'); });
   new ResizeObserver(fitPreview).observe($('#stage'));
   window.addEventListener('message', onPreviewMessage);
   document.addEventListener('keydown', (e) => {
@@ -212,11 +250,23 @@ function wireChrome() {
   window.addEventListener('beforeunload', () => writeDraft(S.site));
 }
 
+/** On a phone the editor and the preview take turns filling the screen (like the Wedding Lens dashboard). */
+function setPane(pane) {
+  $('#workspace').dataset.pane = pane;
+  const phone = isPhone();
+  $('#fab-preview').hidden = !(phone && pane === 'editor');
+  $('#fab-back').hidden = !(phone && pane === 'preview');
+  window.scrollTo(0, 0);
+  if (pane === 'preview') sendPreview();
+  setTimeout(fitPreview, 0);
+}
+
 function setView(view) {
   S.view = view;
+  try { localStorage.setItem('wedding.adminTab', view); } catch (e) { /* ignore */ }
   if (view === 'guests' && !S.site.pages.details) S.page = 'index';
   if (view === 'guests' && S.site.pages.details && S.page !== 'details') { S.page = 'details'; loadPreview(); }
-  if (view === 'guests') loadRsvps();
+  if (view === 'guests') loadRsvps(false);
   if (view === 'settings') loadAdmins();
   renderPanel();
 }
@@ -297,7 +347,9 @@ async function publish() {
   try {
     const where = await admin.publish(S.site);
     S.publishedJson = JSON.stringify(S.site);
-    if (where === 'live') {
+    if (where === 'unchanged') {
+      toast('Everything is already published, so nothing was saved.');
+    } else if (where === 'live') {
       toast('Published! Your changes are now live.');
     } else {
       download('site.json', JSON.stringify(S.site, null, 2), 'application/json');
@@ -347,7 +399,7 @@ function sendPreviewSoon(extra) {
 }
 function sendPreview(extra) {
   const w = frame().contentWindow;
-  if (w) w.postMessage(Object.assign({ type: 'site', site: S.site }, extra || {}), window.location.origin);
+  if (w) w.postMessage(Object.assign({ type: 'site', site: S.site, night: S.previewNight }, extra || {}), window.location.origin);
 }
 function selectInPreview(id) {
   const w = frame().contentWindow;
@@ -363,6 +415,7 @@ function onPreviewMessage(e) {
     S.view = 'pages';
     S.open = msg.id;
     renderPanel();
+    if (isPhone()) setPane('editor'); // tapping a block in the preview jumps to its editor
     const card = $(`.sec[data-id="${CSS.escape(msg.id)}"]`);
     if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } else if (msg.type === 'navigate' && S.site.pages[msg.page]) {
@@ -380,6 +433,10 @@ function fitPreview() {
   const w = stage.clientWidth;
   const hgt = stage.clientHeight;
   if (!w || !hgt) return;
+  if (isPhone()) { // full-screen preview at the phone's real width
+    f.style.width = w + 'px'; f.style.height = hgt + 'px'; f.style.transform = 'translateX(-50%)'; f.style.top = '0';
+    return;
+  }
   const device = DEVICES[S.device];
   const scale = Math.min(1, (w - (S.device === 'desktop' ? 0 : 32)) / device);
   const width = S.device === 'desktop' && w >= device ? w : device;
@@ -790,7 +847,7 @@ async function deletePage() {
   loadPreview();
 }
 
-/* ----- Theme ----- */
+/* ----- Design (same sections as the Wedding Lens app's Design tab) ----- */
 
 function luminance(hex) {
   const n = hex.replace('#', '');
@@ -803,23 +860,37 @@ function luminance(hex) {
 }
 const contrast = (a, b) => { const x = luminance(a); const y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 
-function viewTheme() {
-  const theme = S.site.theme;
-  const presets = h('div', { class: 'presets' }, THEME_PRESETS.map((p) => h('button', { type: 'button', class: 'preset', onclick: () => {
-    change(() => { theme.colors = clone(p.colors); });
-    toast(`“${p.name}” colours applied.`, { action: { label: 'Undo', fn: undo } });
-  } }, h('span', { class: 'swatches' }, ['greenDark', 'green', 'greenSoft', 'red', 'cream'].map((k) => h('span', { style: `background:${p.colors[k]}` }))), p.name)));
+const HOURS = Array.from({ length: 24 }, (_, i) => [i, String(i).padStart(2, '0') + ':00']);
 
+function card(title, iconName, ...children) {
+  return h('section', { class: 'card' }, h('h2', { class: 'card__title' }, icon(iconName), title), ...children);
+}
+
+function rangeField(label, theme, key, min, max, step, format) {
+  const out = h('output', null, format(theme[key]));
+  const inp = h('input', { type: 'range', min, max, step, value: theme[key] });
+  inp.addEventListener('input', () => {
+    out.textContent = format(Number(inp.value));
+    change(() => { theme[key] = Number(inp.value); }, { key: 'range-' + key, rerender: false });
+  });
+  return h('label', { class: 'f range' }, h('span', null, label, ' ', out), inp);
+}
+
+function selectField(label, value, options, onPick) {
+  const sel = h('select', null, options.map(([v, l]) => h('option', { value: v, selected: String(v) === String(value) }, l)));
+  sel.value = String(value);
+  sel.addEventListener('change', () => onPick(sel.value));
+  return h('label', { class: 'f' }, h('span', null, label), sel);
+}
+
+function colorGrid(theme, night) {
+  const warn = h('div');
   const rows = COLOR_FIELDS.map((cf) => {
-    const key = 'color-' + cf.key;
-    const picker = h('input', { type: 'color', value: theme.colors[cf.key], 'aria-label': cf.label });
-    const text = h('input', { type: 'text', value: theme.colors[cf.key], 'aria-label': cf.label + ' (hex code)', maxlength: 7, spellcheck: 'false' });
-    picker.addEventListener('input', () => {
-      text.value = picker.value;
-      text.classList.remove('is-bad');
-      change(() => { theme.colors[cf.key] = picker.value; }, { key, rerender: false });
-      updateContrast();
-    });
+    const key = night ? darkKey(cf.key) : cf.key;
+    const picker = h('input', { type: 'color', value: theme.colors[key], 'aria-label': cf.label + (night ? ' (night)' : '') });
+    const text = h('input', { type: 'text', value: theme.colors[key], 'aria-label': cf.label + ' hex code', maxlength: 7, spellcheck: 'false' });
+    const apply = (v) => { change(() => { theme.colors[key] = v; }, { key: 'color-' + key, rerender: false }); check(); };
+    picker.addEventListener('input', () => { text.value = picker.value; text.classList.remove('is-bad'); apply(picker.value); });
     text.addEventListener('input', () => {
       let v = text.value.trim();
       if (v && v[0] !== '#') v = '#' + v;
@@ -828,52 +899,92 @@ function viewTheme() {
       if (!ok) return;
       if (v.length === 4) v = '#' + v.slice(1).split('').map((c) => c + c).join('');
       picker.value = v.toLowerCase();
-      change(() => { theme.colors[cf.key] = v.toLowerCase(); }, { key, rerender: false });
-      updateContrast();
+      apply(v.toLowerCase());
     });
-    const reset = h('button', { type: 'button', class: 'icon-btn', title: 'Back to the original colour', 'aria-label': 'Reset ' + cf.label, onclick: () => change(() => { theme.colors[cf.key] = DEFAULT_THEME.colors[cf.key]; }) }, '↺');
-    return h('div', { class: 'color-row' }, h('div', null, h('b', null, cf.label), cf.hint ? h('small', null, cf.hint) : null), picker, text, reset);
+    return h('div', { class: 'color-cell' }, h('b', null, cf.label), h('div', { class: 'color-cell__inputs' }, picker, text));
   });
-
-  const warn = h('div');
-  function updateContrast() {
+  function check() {
     const c = theme.colors;
+    const g = (k) => (night ? c[darkKey(k)] : c[k]);
     const problems = [];
-    if (contrast(c.white, c.green) < 4.5) problems.push('white button text on the main colour');
-    if (contrast(c.ink, c.cream) < 4.5) problems.push('body text on the page background');
-    if (contrast(c.white, c.greenDark) < 4.5) problems.push('menu text on the dark header');
-    if (contrast(c.greenDark, c.greenSoft) < 4.5) problems.push('headings on the pale shaded sections');
+    if (contrast(g('buttonText'), g('primary')) < 3) problems.push('button text on the accent colour');
+    if (contrast(g('text'), g('background')) < 4.5) problems.push('main text on the page background');
+    if (contrast(g('text'), g('card')) < 4.5) problems.push('text on cards');
+    if (contrast(g('muted'), g('background')) < 3) problems.push('soft text on the page background');
     warn.replaceChildren(problems.length
-      ? h('div', { class: 'notice' }, 'Some text may be hard to read: ', problems.join('; '), '. Try a darker or lighter shade.')
+      ? h('div', { class: 'notice' }, 'Some text may be hard to read: ', problems.join('; '), '.')
       : h('div', { class: 'notice notice--ok' }, '✓ Text contrast looks good.'));
   }
-  updateContrast();
+  check();
+  return h('div', null, warn, h('div', { class: 'colors-grid' }, rows));
+}
 
-  const fontSelect = (prop, label) => {
-    const known = FONT_CHOICES.some((f) => f.value === theme[prop]);
-    const sel = h('select', { class: 'input' },
-      known ? null : h('option', { value: theme[prop] }, 'Custom'),
-      FONT_CHOICES.map((f) => h('option', { value: f.value, selected: f.value === theme[prop] }, f.label)));
-    sel.value = theme[prop];
-    sel.addEventListener('change', () => change(() => { theme[prop] = sel.value; }, { rerender: false }));
-    return h('label', { class: 'f' }, h('span', null, label), sel);
-  };
-  const radius = h('input', { type: 'range', min: 0, max: 28, value: theme.radius, style: 'width:100%' });
-  const radiusOut = h('output', null, theme.radius + ' px');
-  radius.addEventListener('input', () => { radiusOut.textContent = radius.value + ' px'; change(() => { theme.radius = Number(radius.value); }, { key: 'radius', rerender: false }); });
+function viewTheme() {
+  const theme = S.site.theme;
 
-  return h('div', null,
-    h('div', { class: 'card' }, h('h2', null, 'Ready-made colour schemes'), h('p', null, 'Click one to apply it, then fine-tune any colour below.'), presets),
-    h('div', { class: 'card' }, h('h2', null, 'Colours'), h('p', null, 'Pick a colour or type a hex code such as #1c5c3b. The preview updates as you go.'), warn, rows),
-    h('div', { class: 'card' }, h('h2', null, 'Fonts & shape'), fontSelect('headingFont', 'Headings font'), fontSelect('bodyFont', 'Body text font'),
-      h('label', { class: 'f' }, h('span', null, 'Corner roundness ', radiusOut), radius)),
-    h('button', { type: 'button', class: 'btn btn--danger', onclick: () => change(() => { S.site.theme = clone(DEFAULT_THEME); }) }, 'Reset all colours and fonts'));
+  // Quick looks
+  const looks = h('div', { class: 'looks' }, THEME_PRESETS.map((p) => h('button', { type: 'button', class: 'look', onclick: () => {
+    change(() => { theme.colors = clone(p.colors); theme.headingFont = p.headingFont; theme.bodyFont = p.bodyFont; });
+    toast(`“${p.name}” applied.`, { action: { label: 'Undo', fn: undo } });
+  } }, h('span', { class: 'look__dots' }, [p.colors.primary, p.colors.background, p.colors.darkBackground, p.colors.accent].map((c) => h('span', { style: `background:${c}` }))), p.name)));
+
+  // Day / night
+  const modes = [['auto', 'Automatic (by time)'], ['day', 'Always day'], ['night', 'Always night']];
+  const modeBar = h('div', { class: 'segmented' }, modes.map(([v, l]) => h('button', { type: 'button', class: theme.themeMode === v ? 'is-active' : '', onclick: () => change(() => { theme.themeMode = v; }) }, l)));
+  const hours = theme.themeMode === 'auto' ? h('div', { class: 'grid2' },
+    selectField('Night starts', theme.nightStartHour, HOURS, (v) => change(() => { theme.nightStartHour = Number(v); }, { rerender: false })),
+    selectField('Night ends', theme.nightEndHour, HOURS, (v) => change(() => { theme.nightEndHour = Number(v); }, { rerender: false }))) : null;
+
+  const fontOptions = FONT_CHOICES.map((f) => [f.value, f.label]);
+  const underline = [['none', 'None'], ['fancy', 'Fancy line'], ['double', 'Double line'], ['wave', 'Wavy line']];
+
+  const sample = h('div', { class: 'sample' },
+    h('p', { class: 'sample__title', style: `font-family:${FONTS[theme.headingFont].css}` }, S.site.settings.brandName),
+    h('p', { style: `font-family:${FONTS[theme.bodyFont].css}` }, 'Preview of your body text and fonts.'));
+
+  // Background picture
+  const bgPresets = h('div', { class: 'bg-presets' }, BACKGROUND_PRESETS.map((p) => h('button', { type: 'button', class: 'bg-preset' + (theme.backgroundImageUrl === p.url ? ' is-active' : ''), title: p.name,
+    onclick: () => change(() => { theme.backgroundImageUrl = p.url; }) }, h('img', { src: p.url, alt: p.name, loading: 'lazy' }))));
+  const urlInput = h('input', { type: 'text', value: /^(photo:|data:)/.test(theme.backgroundImageUrl) ? '' : theme.backgroundImageUrl, placeholder: 'https://… or images/your-photo.webp' });
+  urlInput.addEventListener('change', () => change(() => { theme.backgroundImageUrl = urlInput.value.trim(); }));
+
+  const css = h('textarea', { rows: 6, spellcheck: 'false', placeholder: '.hero__names { letter-spacing: .02em; }', value: theme.customCss || '' });
+  css.addEventListener('input', () => change(() => { theme.customCss = css.value; }, { key: 'customCss', rerender: false }));
+
+  return h('div', { class: 'stack' },
+    card('Quick Looks', 'palette', h('p', { class: 'card__lead' }, 'One tap sets the day and night colours and the fonts. You can fine-tune everything below.'), looks),
+    card('Colours', 'sun',
+      h('p', { class: 'caps' }, 'When to use the night colours'), modeBar, hours,
+      h('h3', { class: 'card__sub' }, icon('sun'), ' Day colours'), colorGrid(theme, false),
+      h('h3', { class: 'card__sub' }, icon('moon'), ' Night colours'), colorGrid(theme, true),
+      h('button', { type: 'button', class: 'btn btn--small btn--danger', onclick: () => change(() => { theme.colors = clone(DEFAULT_THEME.colors); }) }, 'Reset all colours')),
+    card('Fonts & Shape', 'type',
+      h('div', { class: 'grid2' },
+        selectField('Heading font', theme.headingFont, fontOptions, (v) => change(() => { theme.headingFont = v; })),
+        selectField('Body text font', theme.bodyFont, fontOptions, (v) => change(() => { theme.bodyFont = v; })),
+        selectField('Heading underline', theme.headingUnderline, underline, (v) => change(() => { theme.headingUnderline = v; }, { rerender: false })),
+        h('div')),
+      rangeField('Text size', theme, 'baseFontSize', 13, 20, 1, (v) => v + 'px'),
+      rangeField('Corner roundness', theme, 'radius', 0, 48, 1, (v) => v + 'px'),
+      sample),
+    card('Background Picture', 'image',
+      h('p', { class: 'card__lead' }, 'Shown in the top banner and, softly, behind every page.'),
+      imageField({ key: 'backgroundImageUrl', label: 'Picture' }, theme), bgPresets,
+      h('label', { class: 'f' }, h('span', null, 'Or a picture link (URL)'), urlInput),
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn btn--small btn--danger', onclick: () => change(() => { theme.backgroundImageUrl = ''; }) }, 'Remove picture')),
+      rangeField('Blur', theme, 'backgroundBlur', 0, 20, 1, (v) => v + 'px'),
+      rangeField('Visibility', theme, 'backgroundOpacity', 0.05, 1, 0.05, (v) => Math.round(v * 100) + '%'),
+      rangeField('Soften behind text', theme, 'backgroundVeil', 0, 0.95, 0.05, (v) => Math.round(v * 100) + '%'),
+      rangeField('Darkness over the top banner', theme, 'heroOverlay', 0, 0.9, 0.05, (v) => Math.round(v * 100) + '%')),
+    card('Custom CSS (advanced)', 'code',
+      h('p', { class: 'card__lead' }, 'For web designers: extra styles that are added to every page. Leave empty if unsure.'),
+      h('label', { class: 'f' }, h('span', null, 'CSS'), css)));
 }
 
 /* ----- Guests ----- */
 
-async function loadRsvps() {
-  try { S.rsvps = await admin.rsvps(); S.rsvpError = ''; } catch (e) {
+async function loadRsvps(force) {
+  try { S.rsvps = await admin.rsvps(force); S.rsvpError = ''; } catch (e) {
     S.rsvpError = e.message;
     if (e.status === 401) { toast('Your login expired. Please log in again.', { bad: true }); setTimeout(() => window.location.reload(), 1800); }
   }
@@ -1004,7 +1115,7 @@ function viewGuests() {
   const replies = S.rsvps.slice().sort((a, b) => String(b.submitted || '').localeCompare(String(a.submitted || '')));
   const repliesCard = h('div', { class: 'card' },
     h('div', { class: 'row' }, h('h2', { class: 'grow', style: 'margin:0' }, `Replies through the website (${replies.length})`),
-      h('button', { type: 'button', class: 'btn btn--small', onclick: () => { loadRsvps(); sendPreview({ refreshRsvps: true }); } }, '↻ Refresh')),
+      h('button', { type: 'button', class: 'btn btn--small', onclick: () => { loadRsvps(true); sendPreview({ refreshRsvps: true }); } }, '↻ Refresh')),
     h('p', null, S.mode !== 'static'
       ? 'Every RSVP sent through the website. Removing one frees its seats straight away (no need to publish).'
       : 'Local mode: static hosting cannot collect replies centrally, so only replies sent from this browser are shown (as in the original site). Run server.js to collect everyone’s replies.'),
@@ -1048,6 +1159,13 @@ function exportCsv(merged, plan) {
 }
 
 /* ----- Settings ----- */
+
+function accountCard() {
+  return card('Account', 'users', h('div', { class: 'row' },
+    h('a', { class: 'btn btn--small', href: 'index.html', target: '_blank', rel: 'noopener' }, 'View live site'),
+    h('button', { type: 'button', class: 'btn btn--small', onclick: () => $('#discard').click() }, 'Discard unpublished changes'),
+    h('button', { type: 'button', class: 'btn btn--small btn--danger', onclick: () => $('#logout').click() }, 'Log out')));
+}
 
 async function loadAdmins() {
   if (S.mode !== 'firebase') return;
@@ -1138,7 +1256,7 @@ function viewSettings() {
       } }, 'Reset to original')));
 
   return h('div', null, h('p', { class: 'tip', style: 'margin-top:0' }, 'Placeholders like ', h('code', null, '{date}'), ' in your page text are filled in from these settings.'),
-    groups, S.mode === 'firebase' ? adminsCard() : null, pwCard, backupCard);
+    accountCard(), groups, S.mode === 'firebase' ? adminsCard() : null, pwCard, backupCard);
 }
 
 boot();

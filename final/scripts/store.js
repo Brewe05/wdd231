@@ -77,7 +77,11 @@ export function clearDraft() { try { localStorage.removeItem(KEYS.draft); } catc
 function asList(v) { return Array.isArray(v) ? v : []; }
 
 let rsvpCache = null;
-export function forgetRsvpCache() { rsvpCache = null; }
+/** Forgets the short in-memory copy of the replies. With hard=true the browser-saved copy goes too (after the editor changed something). */
+export function forgetRsvpCache(hard) {
+  rsvpCache = null;
+  if (hard && FIREBASE_ENABLED) fb().then((m) => m.dropRsvpCache()).catch(() => {});
+}
 
 /** Every reply the public pages should count. */
 export async function getAllRsvps() {
@@ -245,13 +249,13 @@ export const admin = {
   /** Returns 'live' when the change is already public, or 'static' when site.json must be uploaded. */
   async publish(site) {
     const mode = await detectMode();
-    if (mode === 'firebase') { await (await fb()).publish(site); return 'live'; }
+    if (mode === 'firebase') return (await (await fb()).publish(site)) ? 'live' : 'unchanged'; // nothing is written when nothing changed
     if (mode === 'server') { await api('site', { method: 'PUT', body: JSON.stringify(site) }); return 'live'; }
     return 'static';
   },
-  async rsvps() {
+  async rsvps(force) {
     const mode = await detectMode();
-    if (mode === 'firebase') return asList(await (await fb()).adminRsvps());
+    if (mode === 'firebase') return asList(await (await fb()).adminRsvps(force));
     if (mode === 'server') return asList(await api('admin/rsvps'));
     const list = asList(readJson(KEYS.rsvps, []));
     if (list.some((r) => !r.id)) { // replies saved by the original site had no id

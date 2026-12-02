@@ -14,16 +14,15 @@ service cloud.firestore {
     }
 
     function siteDoc() { return /databases/$(database)/documents/public/site; }
-    function guestsDoc() { return /databases/$(database)/documents/public/guests; }
 
     function maxParty() {
       return exists(siteDoc()) ? get(siteDoc()).data.get('maxPartySize', 10) : 10;
     }
 
-    // When "only invited people may RSVP" is on, the name must be on the invited list.
+    // When "only invited people may RSVP" is on, the name must be on the invited list (name keys saved inside public/site).
     function inviteOk(nameKey) {
       return !(exists(siteDoc()) && get(siteDoc()).data.get('inviteOnly', false) == true)
-        || (exists(guestsDoc()) && get(guestsDoc()).data.keys.get(nameKey, false) == true);
+        || (exists(siteDoc()) && get(siteDoc()).data.get('keys', {}).get(nameKey, false) == true);
     }
 
     match /public/{doc} {
