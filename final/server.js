@@ -157,6 +157,9 @@ async function handleApi(req, res, route) {
       attending: b.attending === 'yes' ? 'yes' : b.attending === 'no' ? 'no' : '',
       partySize: b.attending === 'yes' ? Math.max(1, Math.floor(Number(b.partySize)) || 1) : 0,
       reason: String(b.reason || '').trim().slice(0, 1000),
+      members: b.attending === 'yes' && Array.isArray(b.members) ? b.members.slice(0, 49).map((m) => ({
+        name: String((m && m.name) || '').trim().replace(/\s+/g, ' ').slice(0, 100), email: String((m && m.email) || '').trim().slice(0, 200),
+        phone: String((m && m.phone) || '').trim().slice(0, 40), relationship: String((m && m.relationship) || '') })) : [],
       submitted: new Date().toISOString()
     };
     const site = await loadSite();

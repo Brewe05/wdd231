@@ -17,7 +17,7 @@
     "maxSeats": 60,
     "seatsPerRow": 8,
     "maxPartySize": 10,
-    "inviteOnly": false,
+    "inviteOnly": true,
     "showGuestContacts": false,
     "lensUrl": "https://brewe05.github.io/wedding-lense/",
     "lensLabel": "Wedding Lens",

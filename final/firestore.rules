@@ -74,7 +74,7 @@ service cloud.firestore {
     // The private half (email, phone, message). Must be sent together with its public half.
     match /rsvpPrivate/{id} {
       allow read: if isAdmin();
-      allow create: if request.resource.data.keys().hasOnly(['id', 'email', 'phone', 'reason'])
+      allow create: if request.resource.data.keys().hasOnly(['id', 'email', 'phone', 'reason', 'members'])
         && request.resource.data.keys().hasAll(['id', 'email', 'phone', 'reason'])
         && request.resource.data.id == id
         && request.resource.data.email is string
@@ -84,6 +84,7 @@ service cloud.firestore {
         && request.resource.data.phone.size() <= 40
         && request.resource.data.reason is string
         && request.resource.data.reason.size() <= 1000
+        && (!('members' in request.resource.data) || (request.resource.data.members is list && request.resource.data.members.size() <= 49))
         && existsAfter(/databases/$(database)/documents/rsvps/$(id));
       allow update: if false;
       allow delete: if isAdmin();

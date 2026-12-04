@@ -165,11 +165,40 @@ export function seatSentence(entry, perRow) {
   return s;
 }
 
+/* ---------- Closed guest list ---------- */
+export const CONTACT_EMAIL = 'brentwelsford@gmail.com';
+export const CONTACT_PHONE = '+27725273575';
+
+export const NOT_ON_LIST_NOTE = 'We are so sorry we couldn’t have you attend this special event with us, ' +
+  'but we hope you will join us virtually.';
+
+/** True when the name is on the invited list (spacing and capital letters are ignored). */
+export function isOnGuestList(site, name) {
+  const key = normName(name);
+  return !!key && ((site && site.guests) || []).some((g) => g && normName(g.name) === key);
+}
+
+/** The extra party members whose names are not on the invited list (returns the names as typed). */
+export function unlistedMembers(members, site) {
+  return (members || []).map((m) => String((m && m.name) || '').trim().replace(/\s+/g, ' '))
+    .filter((n) => n && !isOnGuestList(site, n));
+}
+
+export function unlistedMessage(names) {
+  const who = names.map((n) => `“${n}”`).join(', ');
+  return `${names.length === 1 ? 'Guest' : 'Guests'} ${who} ${names.length === 1 ? 'is' : 'are'} not on the guest list. ` +
+    'Due to the finite seats available we cannot have everyone attend. ' +
+    `Please contact ${CONTACT_EMAIL} or call or WhatsApp on ${CONTACT_PHONE} to check if we have an extra space for ` +
+    `${names.length === 1 ? 'this person' : 'these people'}.`;
+}
+
 /** Validate an RSVP. Returns an error message, or '' when the reply is fine. */
-export function checkRsvp(entry, site, guestsNow) {
+export function checkRsvp(entry, site, guestsNow, opts) {
   const s = site.settings;
   if (!normName(entry.name)) return 'Please enter your full name.';
   if (String(entry.name).length > 100) return 'That name is too long.';
+  // Only people on the invited list may reply (the guest list is closed: seats are limited).
+  if (!isOnGuestList(site, entry.name)) return NOT_ON_LIST_NOTE;
   if (!/^\S+@\S+\.\S+$/.test(entry.email || '') || entry.email.length > 200) return 'Please enter a valid email address.';
   if (String(entry.phone || '').length > 40) return 'That phone number is too long.';
   if (!REL_LABELS[entry.relationship]) return 'Please choose how you know us.';
@@ -180,24 +209,40 @@ export function checkRsvp(entry, site, guestsNow) {
   if (entry.attending === 'yes' && (entry.partySize < 1 || entry.partySize > maxParty)) {
     return `Party size must be between 1 and ${maxParty}.`;
   }
-  if (s.inviteOnly) {
-    const invited = (site.guests || []).some((g) => normName(g.name) === normName(entry.name));
-    if (!invited) {
-      return `We could not find “${entry.name}” on our invitation list. Please use the name on your invitation, ` +
-        `or contact us at ${s.contactEmail || ''}${s.contactPhone ? ' or ' + s.contactPhone : ''}.`;
+  // Everyone else in the party must be on the list too, and each needs their own details.
+  if (entry.attending === 'yes' && entry.partySize > 1 && !(opts && opts.skipMembers)) {
+    const members = Array.isArray(entry.members) ? entry.members : [];
+    if (members.length !== entry.partySize - 1) return 'Please enter the details of everyone in your party.';
+    const seen = new Set([normName(entry.name)]);
+    for (const m of members) {
+      if (!normName(m && m.name)) return 'Please enter the name of every person in your party.';
+      if (String(m.name).length > 100) return 'A party member’s name is too long.';
+      if (!/^\S+@\S+\.\S+$/.test(m.email || '') || m.email.length > 200) return `Please enter a valid email address for ${m.name}.`;
+      if (!String(m.phone || '').trim()) return `Please enter a cell number for ${m.name}.`;
+      if (String(m.phone).length > 40) return `The cell number for ${m.name} is too long.`;
+      if (!REL_LABELS[m.relationship]) return `Please choose how ${m.name} knows us.`;
+      if (seen.has(normName(m.name))) return `${m.name} has been entered more than once.`;
+      seen.add(normName(m.name));
     }
+    const unlisted = unlistedMembers(entry.members, site);
+    if (unlisted.length) return unlistedMessage(unlisted);
   }
   if (entry.attending === 'yes') {
     const max = toSize(s.maxSeats, 60);
     const remaining = Math.max(0, max - seatsNeeded(guestsNow, entry.name));
-    const contact = `${s.contactEmail || ''}${s.contactPhone ? ' or ' + s.contactPhone : ''}`;
+    const contact = `${CONTACT_EMAIL} or call or WhatsApp on ${CONTACT_PHONE}`;
     if (remaining === 0) {
-      return `We are so sorry, but the guest list is full. All ${max} seats have already been taken. ` +
-        `Please reach out to us as soon as possible at ${contact} so we can see if we can make another plan for you.`;
+      return 'We are so sorry, and we truly wish we could say yes. Our wedding is a very small, intimate celebration, ' +
+        `and every one of our ${max} seats has now been taken, so we cannot fit anyone else in. ` +
+        'Please know this is not an easy thing for us to say, and it is no reflection on how much you mean to us. ' +
+        'We would love for you to join us virtually, and we are grateful for your understanding. ' +
+        `If you would like to talk to us, you are welcome to reach us at ${contact}.`;
     }
     if (entry.partySize > remaining) {
-      return `There ${remaining === 1 ? 'is only 1 seat' : 'are only ' + remaining + ' seats'} left out of ${max}. ` +
-        `Please reduce the number of people in your party, or contact us at ${contact} so we can try to make a plan.`;
+      return `We are so sorry, our wedding is a very small celebration and there ${remaining === 1 ? 'is only 1 seat' : 'are only ' + remaining + ' seats'} ` +
+        `left out of ${max}, so we cannot fit a party of ${entry.partySize}. ` +
+        `Please reduce the number of people in your party, or contact us at ${contact} and we will try our best to make a plan. ` +
+        'Thank you so much for understanding.';
     }
   }
   return '';

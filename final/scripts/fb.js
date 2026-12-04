@@ -165,7 +165,8 @@ export async function submitRsvp(entry) {
   await net(async ({ db, fs }) => {
     const batch = fs.writeBatch(db);
     batch.set(fs.doc(db, 'rsvps', entry.id), pub);
-    batch.set(fs.doc(db, 'rsvpPrivate', entry.id), { id: entry.id, email: entry.email, phone: entry.phone || '', reason: entry.reason || '' });
+    batch.set(fs.doc(db, 'rsvpPrivate', entry.id), { id: entry.id, email: entry.email, phone: entry.phone || '', reason: entry.reason || '',
+      members: (entry.members || []).map((m) => ({ name: m.name, email: m.email, phone: m.phone, relationship: m.relationship })) });
     await batch.commit();
   });
   const c = readCache(CACHE.rsvps); // show the new reply straight away without fetching again
@@ -214,7 +215,7 @@ function buildPayload(site) {
   const guestsJson = JSON.stringify(publicGuests);
   const contactsJson = JSON.stringify(contacts);
   const maxPartySize = Number(site.settings.maxPartySize) || 10;
-  const inviteOnly = !!site.settings.inviteOnly;
+  const inviteOnly = true; // the guest list is always closed
   const fingerprint = [siteJson, guestsJson, contactsJson, maxPartySize, inviteOnly, JSON.stringify(keys)].join('\u0001');
   return { siteJson, guestsJson, contactsJson, keys, maxPartySize, inviteOnly, fingerprint };
 }

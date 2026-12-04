@@ -366,3 +366,12 @@ textarea{ resize:vertical; }
   .countdown .lbl{ font-size:.5rem; letter-spacing:.14em; }
   .event-facts > div{ grid-template-columns:1fr; gap:.1rem; }
 }
+
+/* RSVP: second step (party members) */
+.form-step{ border:0; padding:0; margin:0; min-width:0; }
+.form-step[hidden]{ display:none; }
+.form-subtitle{ margin:0 0 .4rem; }
+.member{ padding:1rem 1.1rem; margin:0 0 1rem; }
+.member__title{ margin:0 0 .8rem; font:600 .8rem var(--ui-font); letter-spacing:.2em; text-transform:uppercase; color:var(--primary); }
+input[aria-invalid="true"]{ border-color:#c0392b; box-shadow:0 0 0 2px color-mix(in srgb,#c0392b 25%,transparent); }
+[data-members-back]{ margin-right:.6rem; }

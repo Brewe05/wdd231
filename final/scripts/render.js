@@ -1,7 +1,8 @@
 // Builds every public page from the site data and wires up the interactive parts.
 import {
   esc, inline, rich, safeUrl, setTokens, fillTokens, normName, REL_LABELS,
-  mergeGuests, buildPlan, seatsNeeded, seatSentence, checkRsvp
+  mergeGuests, buildPlan, seatsNeeded, seatSentence, checkRsvp,
+  isOnGuestList, unlistedMembers, unlistedMessage, NOT_ON_LIST_NOTE
 } from './core.js';
 import { pageHref, SECTION_TYPES, FONTS, darkKey, isNightNow } from './defaults.js';
 import { getAllRsvps, getMyReplies, submitRsvp, getVisits, bumpVisits, newId, forgetRsvpCache, preloadPhotos, photoSrc } from './store.js';
@@ -270,6 +271,7 @@ const RENDERERS = {
         </div>
         <form class="rsvp-form box" data-rsvp-form action="${pageHref('confirm')}" method="get">
           <h2 class="form-title">${inline(d.formTitle)}</h2>
+          <fieldset class="form-step" data-step-main>
           <div class="field"><label for="name">Full name</label>
             <input type="text" id="name" name="name" required maxlength="100" autocomplete="name"></div>
           <div class="field"><label for="email">Email address</label>
@@ -298,8 +300,15 @@ const RENDERERS = {
             <textarea id="reason" name="reason" rows="4" maxlength="1000" aria-describedby="reason-hint"></textarea>
             <p class="hint" id="reason-hint" data-reason-hint>Dietary needs, a song request, or a note for us.</p>
           </div>
+          </fieldset>
+          <fieldset class="form-step" data-step-members hidden disabled>
+            <h3 class="form-subtitle">Who is coming with you?</h3>
+            <p class="hint" data-members-intro></p>
+            <div data-members-list></div>
+          </fieldset>
           <div class="alert" data-form-message hidden role="alert"></div>
-          <button class="btn btn--primary" type="submit">${inline(d.submitLabel)}</button>
+          <button class="btn btn--ghost" type="button" data-members-back hidden>&larr; Back</button>
+          <button class="btn btn--primary" type="submit" data-submit>${inline(d.submitLabel)}</button>
           ${d.formNote ? `<p class="form-note">${inline(d.formNote)}</p>` : ''}
         </form>
       </div>
@@ -521,38 +530,128 @@ function initRsvp(root, ctx) {
     }
   })();
 
+  /* ---------- Step 2: details of everyone else in the party ---------- */
+  const stepMain = $('[data-step-main]', form);
+  const stepMembers = $('[data-step-members]', form);
+  const membersList = $('[data-members-list]', form);
+  const backBtn = $('[data-members-back]', form);
+  const submitBtn = $('[data-submit]', form);
+  let pending = null; // the main guest's reply, kept while the party details are being entered
+
+  const memberBlock = (i) => `<div class="member box" data-member>
+      <h4 class="member__title">Guest ${i + 2}</h4>
+      <div class="field"><label for="m${i}-name">Full name</label>
+        <input type="text" id="m${i}-name" data-m="name" required maxlength="100" autocomplete="off"></div>
+      <div class="field"><label for="m${i}-email">Email address</label>
+        <input type="email" id="m${i}-email" data-m="email" required maxlength="200" autocomplete="off"></div>
+      <div class="field"><label for="m${i}-phone">Cell number</label>
+        <input type="tel" id="m${i}-phone" data-m="phone" required maxlength="40" autocomplete="off"></div>
+      <div class="field"><label for="m${i}-rel">How do you know us?</label>
+        <select id="m${i}-rel" data-m="relationship" required>
+          <option value="">Please choose one</option>
+          <option value="immediate">Immediate family</option>
+          <option value="extended">Extended family</option>
+          <option value="friend">Friend</option>
+        </select></div>
+    </div>`;
+
+  function showMembersStep(count) {
+    membersList.innerHTML = Array.from({ length: count }, (_, i) => memberBlock(i)).join('');
+    $('[data-members-intro]', form).textContent = `Please give us the details of the other ${count === 1 ? 'person' : count + ' people'} in your party.`;
+    stepMain.disabled = true; stepMain.hidden = true;
+    stepMembers.disabled = false; stepMembers.hidden = false;
+    backBtn.hidden = false;
+    submitBtn.textContent = 'Send my RSVP';
+    stepMembers.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    const first = $('input', membersList); if (first) first.focus({ preventScroll: true });
+  }
+  function showMainStep() {
+    stepMembers.disabled = true; stepMembers.hidden = true;
+    stepMain.disabled = false; stepMain.hidden = false;
+    backBtn.hidden = true; pending = null;
+    submitBtn.innerHTML = submitLabel;
+    clearMsg();
+  }
+  const submitLabel = submitBtn.innerHTML;
+  backBtn.addEventListener('click', showMainStep);
+
+  function readMembers() {
+    return $$('[data-member]', membersList).map((box) => {
+      const get = (k) => String(($('[data-m="' + k + '"]', box) || {}).value || '').trim();
+      return { name: get('name').replace(/\s+/g, ' '), email: get('email'), phone: get('phone'), relationship: get('relationship') };
+    });
+  }
+
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     clearMsg();
     if (ctx.preview) { showMsg('info', 'This is the editor preview, so replies are not sent. The form works normally on the live site.'); return; }
-    const fd = new FormData(form);
-    const attending = String(fd.get('attending') || '');
-    const entry = {
-      id: newId(),
-      name: String(fd.get('name') || '').trim().replace(/\s+/g, ' '),
-      email: String(fd.get('email') || '').trim(),
-      phone: String(fd.get('phone') || '').trim(),
-      relationship: String(fd.get('relationship') || ''),
-      attending,
-      partySize: attending === 'yes' ? Math.max(1, Math.floor(Number(fd.get('partySize'))) || 1) : 0,
-      reason: String(fd.get('reason') || '').trim(),
-      submitted: new Date().toISOString()
-    };
-    const button = $('button[type="submit"]', form);
+    const inMembersStep = !stepMembers.hidden && !!pending;
+    let entry;
+    if (inMembersStep) {
+      entry = Object.assign({}, pending, { members: readMembers() });
+      $$('[data-m="name"]', membersList).forEach((el) => el.removeAttribute('aria-invalid'));
+    } else {
+      const fd = new FormData(form);
+      const attending = String(fd.get('attending') || '');
+      entry = {
+        id: newId(),
+        name: String(fd.get('name') || '').trim().replace(/\s+/g, ' '),
+        email: String(fd.get('email') || '').trim(),
+        phone: String(fd.get('phone') || '').trim(),
+        relationship: String(fd.get('relationship') || ''),
+        attending,
+        partySize: attending === 'yes' ? Math.max(1, Math.floor(Number(fd.get('partySize'))) || 1) : 0,
+        reason: String(fd.get('reason') || '').trim(),
+        submitted: new Date().toISOString()
+      };
+    }
+    const button = submitBtn;
     const label = button.innerHTML;
     button.disabled = true;
     button.textContent = 'Sending…';
+    const restore = () => { button.disabled = false; button.innerHTML = label; };
     forgetRsvpCache();
     const guestsNow = mergeGuests(site.guests, await getAllRsvps());
-    const problem = checkRsvp(entry, site, guestsNow);
+
+    // 1. The person replying must be on the guest list: otherwise a kind note, nothing is stored.
+    if (!isOnGuestList(site, entry.name)) {
+      showMsg('info', NOT_ON_LIST_NOTE);
+      restore();
+      return;
+    }
+    // 2. Extra party members must be on the list too: otherwise nothing is stored, and we show who is not.
+    if (inMembersStep) {
+      const unlisted = unlistedMembers(entry.members, site);
+      if (unlisted.length) {
+        const bad = new Set(unlisted.map(normName));
+        $$('[data-member]', membersList).forEach((box) => {
+          const input = $('[data-m="name"]', box);
+          if (bad.has(normName(input.value))) input.setAttribute('aria-invalid', 'true');
+        });
+        showMsg('error', unlistedMessage(unlisted));
+        restore();
+        return;
+      }
+    }
+    const needsMembers = entry.attending === 'yes' && entry.partySize > 1;
+    const problem = checkRsvp(entry, site, guestsNow, { skipMembers: needsMembers && !inMembersStep });
     if (problem) {
       showMsg('error', problem);
-      button.disabled = false; button.innerHTML = label;
+      restore();
       if (capacityNote) capacityNote.textContent = capacityText(guestsNow, s).text;
       return;
     }
+    // 3. A party of more than one: now ask for each extra person's details.
+    if (needsMembers && !inMembersStep) {
+      pending = entry;
+      restore();
+      showMembersStep(entry.partySize - 1);
+      return;
+    }
+    if (entry.attending !== 'yes') delete entry.members;
     const res = await submitRsvp(entry);
-    if (!res.ok) { showMsg('error', res.error); button.disabled = false; button.innerHTML = label; return; }
+    if (!res.ok) { showMsg('error', res.error); restore(); return; }
     window.location.href = pageHref('confirm') + '?id=' + encodeURIComponent(res.id || entry.id);
   });
 }
@@ -718,6 +817,8 @@ async function initConfirm(root, ctx) {
     row('Connection', esc(REL_LABELS[reply.relationship] || 'Not given')),
     row('Attending', yes ? 'Yes, on ' + esc(s.dateLabel) : 'No, unable to attend'),
     row('Party size', yes ? esc(reply.partySize) : '0'),
+    ...(yes && Array.isArray(reply.members) && reply.members.length
+      ? [row('Your party', reply.members.map((m) => esc(m.name)).join('<br>'))] : []),
     row('Seating', yes ? esc(entry ? seatSentence(entry, plan.perRow) : 'Your seat will be confirmed shortly.') : 'Not applicable'),
     row('Arrival time', yes ? `${esc(s.arrivalTime)} (ceremony at ${esc(s.ceremonyTime)})` : 'Not applicable'),
     row('Message', esc(reply.reason) || 'No message left')

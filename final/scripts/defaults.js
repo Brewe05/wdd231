@@ -245,7 +245,6 @@ export const SETTINGS_GROUPS = [
     { key: 'maxSeats', label: 'Total seats ({maxSeats})', kind: 'number', min: 1, max: 1000 },
     { key: 'seatsPerRow', label: 'Seats per row', kind: 'number', min: 2, max: 40, step: 2 },
     { key: 'maxPartySize', label: 'Largest party one reply can bring', kind: 'number', min: 1, max: 50 },
-    b('inviteOnly', 'Only people on the invited list may RSVP'),
     b('showGuestContacts', 'Show guests’ phone numbers and emails on the public guest list')] },
   { title: 'Wedding Lens app (photo sharing)', fields: [
     t('lensUrl', 'Link to the Wedding Lens app'), t('lensLabel', 'Button text in the menu'),
@@ -278,7 +277,7 @@ export const DEFAULT_SITE = {
     dateLabel: 'Thursday, 21 October 2027', weddingDate: '2027-10-21T15:00', utcOffset: '+02:00',
     arrivalTime: '14:30', ceremonyTime: '15:00', venueName: 'Geko Ridge Wedding Venue', rsvpBy: '21 August 2027',
     contactEmail: 'brentwelsford@gmail.com', contactPhone: '072 527 3575',
-    maxSeats: 60, seatsPerRow: 8, maxPartySize: 10, inviteOnly: false, showGuestContacts: false,
+    maxSeats: 60, seatsPerRow: 8, maxPartySize: 10, inviteOnly: true, showGuestContacts: false,
     lensUrl: 'https://brewe05.github.io/wedding-lense/', lensLabel: 'Wedding Lens', lensInHeader: true, lensInFooter: true, lensNewTab: false,
     footerCouple: 'Brent & Rebecca Welsford · 21 October 2027 · Geko Ridge, Pretoria',
     footerLinks: [
