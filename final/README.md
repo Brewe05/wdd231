@@ -6,7 +6,7 @@ A rebuild of `wdd231/final` that keeps every original feature, looks like a desi
 - A full-screen photo banner with the names, the date, a live countdown, an **RSVP** button and a **Wedding Lens** button.
 - A glass header that turns solid as you scroll, and on phones an app-style **tab bar** at the bottom (RSVP, Our Story, Details, Wedding Lens).
 - **Day and night colours** (automatic by time of day, like the Wedding Lens app), elegant serif headings (the same fonts as the Wedding Lens), a soft background photo, and gentle fade-in animations.
-- The RSVP form with a live seat counter, a required "why not" message when someone can't come, a "welcome back" box with their seat, and a confirmation page.
+- The RSVP form with a live seat counter, a required "why not" message when someone can't come, a second step for the rest of a party, a "welcome back" box with their seat, and a confirmation page. See **RSVP rules** below.
 - Our Story, a timeline, venue details and rules, a guest list with filters and a details popup, and the 60-seat chart that fills automatically.
 - **A link to the Wedding Lens app** in the header, the banner, a banner block on the home page, the footer, the phone tab bar and the confirmation page. The address is set in the editor under **Settings → Wedding Lens app** (currently `https://brewe05.github.io/wedding-lense/`).
 
@@ -16,7 +16,7 @@ It has the same look and the same sections as the Wedding Lens dashboard: **Desi
 - **Pages:** drag blocks from the palette onto a page and drag the ⠿ handles to reorder. The ↑/↓ buttons do the same on a phone. Edit, hide, copy or delete any block, reorder the menu, and add new pages.
 - **Live preview** beside the editor with Auto / Day / Night and Desktop / Tablet / Phone switches. Click anything in the preview to edit it.
 - **Guests:** add, edit and remove people on the invited list; see and delete website replies; export a CSV.
-- **Settings:** names, date, contact details, seat count, the "invited guests only" rule, the Wedding Lens link, the footer, **Administrators** (add and remove admins), your password, and backup / import / reset.
+- **Settings:** names, date, contact details, seat count, the Wedding Lens link, the footer, **Administrators** (add and remove admins), your password, and backup / import / reset.
 - **Photos:** everything you upload is resized (1600 px at most) and saved as **WebP**, about 300 KB or less.
 - **On a phone** the editor works like the Wedding Lens dashboard: one column, sticky pill tabs, full-width cards, and a floating **Preview** button that opens the live preview full screen. Tap a block in the preview to jump straight to editing it. "Back to editing" returns.
 - Undo/redo (Ctrl+Z / Ctrl+Y). Unpublished work is saved automatically as a draft. **Publish** makes it live.
@@ -31,6 +31,19 @@ The site picks its mode automatically.
 | Static | no `apiKey`, no server | each guest's own browser; the admin downloads `site.json` to publish |
 
 To turn Firebase off, set `apiKey: ''` in `scripts/firebase-config.js`.
+
+---
+
+## RSVP rules
+The guest list is **closed**: only people you add in the editor (Guests tab) can RSVP. The site starts with an **empty list**, so nobody can reply until you add guests and press **Publish**. There is no "invited only" switch any more; the rule is always on.
+
+1. **Name not on the list.** Nothing is saved. The visitor sees: *"We are so sorry we couldn't have you attend this special event with us, but we hope you will join us virtually."* Capital letters and extra spaces are ignored; spelling must match, so add each guest exactly as they will type their name.
+2. **Party of more than one.** After the first form (name, email, mobile, how they know you, attending, party size, message) a second step asks, for each other person: **full name, email, cell number (all required) and how they know you**. A **Back** button returns to the first form. The party size includes the person replying.
+3. **Everyone in the party must be on the list.** If any extra person is not, **nothing is saved** and the error names them: *"Guest "Name" is not on the guest list. Due to the finite seats available we cannot have everyone attend. Please contact brentwelsford@gmail.com or call or WhatsApp on +27725273575 to check if we have an extra space for this person."* To make room for someone, add them to the guest list in the editor and press Publish.
+4. **Seats full.** When all seats (Settings → Total seats) are taken, or the party is bigger than the seats left, the visitor gets a warm apology that the wedding is small, that this is no reflection on them, and an invitation to join virtually. Seats are counted from the party size.
+5. **Where details go.** The extra people's names, emails and cell numbers are stored with the reply as private data (admins only). The editor shows them under each reply, and the guest's confirmation page lists their party. They are never shown on the public guest list.
+
+The contact email and WhatsApp number in messages 3 and 4 are fixed in `scripts/core.js` (`CONTACT_EMAIL`, `CONTACT_PHONE`), not read from Settings. The wording of every message is in the same file. The checks run in `checkRsvp()`, which the browser and `server.js` share. **`firestore.rules` changed with this feature** (private reply data may carry a `members` list), so paste it into the Firebase console and Publish it again.
 
 ---
 
@@ -63,7 +76,7 @@ The site is built to use as few reads, writes and connections as possible:
 
 ### Limits to know about (free plan)
 - **"The venue is full" is checked in the visitor's browser only.** The free plan has no server code, so a technically skilled person could overbook. The editor warns you when more people are attending than there are seats, and you can delete a reply.
-- **"Only invited people may RSVP" is enforced by Firebase itself**, using the names from your last Publish. After adding someone to the list, press Publish so they can reply.
+- **The guest list is closed. Firebase itself checks the name of the person replying**, using the names from your last Publish. After adding someone to the list, press Publish so they can reply. The names of the *other* people in a party are checked in the visitor's browser and by `server.js`, but not by Firebase (the free rules cannot check a list of names).
 - Anyone can send RSVPs, so spam is possible. You can delete fake ones in the editor.
 - Changes you publish can take up to **5 minutes** to appear for visitors who already opened the site, because their browser keeps a copy to save reads.
 - Uploaded photos are stored in Firestore (about 300 KB each) because Firebase Storage needs a paid plan.
