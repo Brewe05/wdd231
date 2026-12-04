@@ -2,6 +2,7 @@
 import { renderPage, refreshNight } from './render.js';
 import { loadPublishedSite, readDraft, KEYS, forgetRsvpCache } from './store.js';
 import { normalizeSite, CORE_PAGES } from './defaults.js';
+import { initInspector } from './inspect.js';
 
 const params = new URLSearchParams(window.location.search);
 const preview = params.get('preview') === '1';
@@ -11,6 +12,7 @@ const root = document.getElementById('site-root');
 let site = null;
 let selected = null;
 let nightOverride = null; // the editor can preview day or night colours
+let inspector = null;     // preview only: click-to-select, drag and style (see inspect.js)
 
 async function draw(keepScroll) {
   const y = window.scrollY;
@@ -18,6 +20,7 @@ async function draw(keepScroll) {
   if (!done) return;
   if (keepScroll) window.scrollTo(0, y);
   if (selected) markSelected(selected, false);
+  if (inspector) inspector.refresh();
 }
 
 function markSelected(id, scroll) {
@@ -52,6 +55,8 @@ function setupPreview() {
       draw(true);
     } else if (e.data.type === 'select') {
       markSelected(e.data.id, true);
+    } else if (inspector) {
+      inspector.handleMessage(e.data);
     }
   });
   // A preview opened in its own tab follows the editor through localStorage.
@@ -78,6 +83,10 @@ function setupPreview() {
     }
     const sec = e.target.closest('[data-section-id]');
     if (sec) { markSelected(sec.dataset.sectionId, false); toParent({ type: 'selected', id: sec.dataset.sectionId }); }
+  });
+  inspector = initInspector({
+    getSite: () => site, toParent,
+    onBlock: (id) => { markSelected(id, false); toParent({ type: 'selected', id, fromElement: true }); }
   });
   toParent({ type: 'ready', page: pageKey });
 }

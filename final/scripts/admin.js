@@ -5,6 +5,8 @@ import {
 } from './defaults.js';
 import { REL_LABELS, mergeGuests, buildPlan, seatsNeeded, normName, seatSentence } from './core.js';
 import { detectMode, admin, readDraft, writeDraft, newId, photoSrc, preloadPhotos } from './store.js';
+import { createElementBar, colorButton, historyCard, siteColorList, addToHistory } from './visual.js';
+import { countEdits, clearAllEdits } from './edits.js';
 
 const $ = (s, c) => (c || document).querySelector(s);
 const $$ = (s, c) => Array.from((c || document).querySelectorAll(s));
@@ -70,6 +72,7 @@ const S = {
   undo: [], redo: [], lastKey: null, lastAt: 0, rsvps: [], rsvpError: '', admins: [], me: null, adminsError: '', guestQuery: '', guestRel: 'all', editingGuest: null
 };
 const openItems = new WeakSet();
+let elbar = null; // the style bar for the item selected in the preview (see visual.js)
 let uid = 0;
 
 /* ---------- toasts & dialogs ---------- */
@@ -202,6 +205,16 @@ async function startApp() {
   badge.classList.toggle('is-local', S.mode === 'static');
   badge.title = S.mode === 'static' ? 'Static hosting: Publish downloads site.json to upload.' : 'Publishing updates the live website.';
   wireChrome();
+  elbar = createElementBar({
+    mount: $('#elbar'), change, undo, toast, siteColors: () => siteColorList(S.site.theme),
+    sendToFrame: (m) => { const w = frame().contentWindow; if (w) w.postMessage(m, window.location.origin); },
+    editBlock: (id) => {
+      S.view = 'pages'; S.open = id; renderPanel();
+      if (isPhone()) setPane('editor');
+      const card = $(`.sec[data-id="${CSS.escape(id)}"]`);
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  });
   setView(S.view);
   setPane("editor");
   loadPreview(true);
@@ -287,7 +300,10 @@ function change(fn, opts) {
   afterChange(o.rerender !== false);
 }
 
+const editCountText = () => `${countEdits(S.site)} customised item${countEdits(S.site) === 1 ? '' : 's'}`;
 function afterChange(rerender) {
+  const count = $('#edit-count');
+  if (count) { count.textContent = editCountText(); $('#edit-reset-all').disabled = !countEdits(S.site); }
   if (!S.site.pages[S.page]) { S.page = 'index'; loadPreview(); }
   if (rerender) renderPanel();
   sendPreviewSoon();
@@ -388,7 +404,7 @@ function loadPreview(force) {
   writeDraft(S.site);
   const src = previewSrc();
   const f = frame();
-  if (force || f.dataset.src !== src) { f.dataset.src = src; f.src = src; }
+  if (force || f.dataset.src !== src) { f.dataset.src = src; f.src = src; if (elbar) elbar.hide(); }
   $('#preview-page').textContent = pageName(S.page);
   fitPreview();
 }
@@ -408,9 +424,22 @@ function selectInPreview(id) {
 function onPreviewMessage(e) {
   if (e.origin !== window.location.origin || e.source !== frame().contentWindow || !e.data) return;
   const msg = e.data;
-  if (msg.type === 'ready') {
+  if (msg.type === 'element') {
+    if (msg.none) elbar.hide(); else elbar.show(msg);
+  } else if (msg.type === 'move') {
+    elbar.move(msg);
+  } else if (msg.type === 'key') {
+    if (msg.key === 'z' && !msg.shift) undo(); else redo();
+  } else if (msg.type === 'ready') {
     sendPreview();
     if (S.open && S.view === 'pages') setTimeout(() => selectInPreview(S.open), 200);
+  } else if (msg.type === 'selected' && msg.fromElement) {
+    // A text or picture was clicked: the style bar handles it. Only follow along if the Pages tab is already open.
+    if (S.view === 'pages') {
+      S.open = msg.id; renderPanel();
+      const card = $(`.sec[data-id="${CSS.escape(msg.id)}"]`);
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
   } else if (msg.type === 'selected') {
     S.view = 'pages';
     S.open = msg.id;
@@ -419,6 +448,7 @@ function onPreviewMessage(e) {
     const card = $(`.sec[data-id="${CSS.escape(msg.id)}"]`);
     if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } else if (msg.type === 'navigate' && S.site.pages[msg.page]) {
+    elbar.hide();
     S.page = msg.page;
     S.open = null;
     if (S.view !== 'pages') S.view = 'pages';
@@ -887,10 +917,11 @@ function colorGrid(theme, night) {
   const warn = h('div');
   const rows = COLOR_FIELDS.map((cf) => {
     const key = night ? darkKey(cf.key) : cf.key;
-    const picker = h('input', { type: 'color', value: theme.colors[key], 'aria-label': cf.label + (night ? ' (night)' : '') });
+    const picker = colorButton({ value: theme.colors[key], title: cf.label + (night ? ' (night)' : '') + ': choose a colour', toast, class: 'cbtn--field',
+      siteColors: () => siteColorList(theme), onInput: (hex) => { text.value = hex; text.classList.remove('is-bad'); apply(hex); } });
     const text = h('input', { type: 'text', value: theme.colors[key], 'aria-label': cf.label + ' hex code', maxlength: 7, spellcheck: 'false' });
     const apply = (v) => { change(() => { theme.colors[key] = v; }, { key: 'color-' + key, rerender: false }); check(); };
-    picker.addEventListener('input', () => { text.value = picker.value; text.classList.remove('is-bad'); apply(picker.value); });
+    text.addEventListener('change', () => addToHistory(text.value));
     text.addEventListener('input', () => {
       let v = text.value.trim();
       if (v && v[0] !== '#') v = '#' + v;
@@ -898,7 +929,7 @@ function colorGrid(theme, night) {
       text.classList.toggle('is-bad', !ok);
       if (!ok) return;
       if (v.length === 4) v = '#' + v.slice(1).split('').map((c) => c + c).join('');
-      picker.value = v.toLowerCase();
+      picker.setColor(v.toLowerCase());
       apply(v.toLowerCase());
     });
     return h('div', { class: 'color-cell' }, h('b', null, cf.label), h('div', { class: 'color-cell__inputs' }, picker, text));
@@ -952,12 +983,28 @@ function viewTheme() {
   css.addEventListener('input', () => change(() => { theme.customCss = css.value; }, { key: 'customCss', rerender: false }));
 
   return h('div', { class: 'stack' },
+    card('Click to edit', 'type',
+      h('p', { class: 'card__lead' }, 'Click any text or picture in the preview to change its font, size, colour and more, and drag it to move it. Press Esc when you are done.'),
+      h('ul', { class: 'howto' },
+        h('li', null, h('b', null, 'Click'), ' something to select it. A style bar appears above the preview.'),
+        h('li', null, h('b', null, 'Drag'), ' it to move it, or use the arrow keys (Shift moves 10 at a time).'),
+        h('li', null, h('b', null, 'Phone / Desktop'), ' buttons: size and position are saved separately for each, so you can fine-tune both.'),
+        h('li', null, h('b', null, 'Colours'), ': use the colour button, then pick from the wheel, a recent colour, or the screen (Chrome / Edge).')),
+      h('div', { class: 'row' },
+        h('span', { class: 'muted', id: 'edit-count' }, editCountText()),
+        h('button', { type: 'button', class: 'btn btn--small btn--danger', id: 'edit-reset-all', disabled: !countEdits(S.site), onclick: async () => {
+          if (!(await ask({ title: 'Reset every customised text and position?', body: 'All fonts, sizes, colours and moved items set by clicking in the preview go back to normal. You can undo this.', ok: 'Reset all', danger: true }))) return;
+          change((s) => clearAllEdits(s)); toast('All text styling and positions reset.', { action: { label: 'Undo', fn: undo } });
+        } }, 'Reset all'))),
     card('Quick Looks', 'palette', h('p', { class: 'card__lead' }, 'One tap sets the day and night colours and the fonts. You can fine-tune everything below.'), looks),
     card('Colours', 'sun',
       h('p', { class: 'caps' }, 'When to use the night colours'), modeBar, hours,
       h('h3', { class: 'card__sub' }, icon('sun'), ' Day colours'), colorGrid(theme, false),
       h('h3', { class: 'card__sub' }, icon('moon'), ' Night colours'), colorGrid(theme, true),
       h('button', { type: 'button', class: 'btn btn--small btn--danger', onclick: () => change(() => { theme.colors = clone(DEFAULT_THEME.colors); }) }, 'Reset all colours')),
+    card('Colour history', 'palette',
+      h('p', { class: 'card__lead' }, 'Every colour you choose is kept here and in the colour picker, so you can use it again. Click one to copy its hex code.'),
+      historyCard(toast)),
     card('Fonts & Shape', 'type',
       h('div', { class: 'grid2' },
         selectField('Heading font', theme.headingFont, fontOptions, (v) => change(() => { theme.headingFont = v; })),

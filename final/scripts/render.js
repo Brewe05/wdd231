@@ -4,6 +4,7 @@ import {
   mergeGuests, buildPlan, seatsNeeded, seatSentence, checkRsvp,
   isOnGuestList, unlistedMembers, unlistedMessage, NOT_ON_LIST_NOTE
 } from './core.js';
+import { applyEdits, isMobileWidth } from './edits.js';
 import { pageHref, SECTION_TYPES, FONTS, darkKey, isNightNow } from './defaults.js';
 import { getAllRsvps, getMyReplies, submitRsvp, getVisits, bumpVisits, newId, forgetRsvpCache, preloadPhotos, photoSrc } from './store.js';
 
@@ -138,8 +139,19 @@ export async function renderPage(root, site, pageKey, opts) {
   initChart(root, ctx);
   await initConfirm(root, ctx);
   initReveal(root, ctx);
+  applyEdits(root, site, pageKey, !!options.preview); // text styles / positions set in the editor
+  lastEdit = { root, site, pageKey, preview: !!options.preview, mobile: isMobileWidth() };
   return true;
 }
+
+// Phone and computer layouts can have different sizes and positions, so re-apply when the screen crosses that line.
+let lastEdit = null;
+window.addEventListener('resize', () => {
+  if (lastEdit && isMobileWidth() !== lastEdit.mobile) {
+    lastEdit.mobile = isMobileWidth();
+    applyEdits(lastEdit.root, lastEdit.site, lastEdit.pageKey, lastEdit.preview);
+  }
+});
 
 /* ---------- Header, footer & mobile bar ---------- */
 

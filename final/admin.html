@@ -63,7 +63,7 @@
 
       <section class="preview" aria-label="Live preview">
         <div class="preview__bar">
-          <span class="preview__title">Preview: <strong id="preview-page"></strong> <span class="muted">(click a block to edit it)</span></span>
+          <span class="preview__title">Preview: <strong id="preview-page"></strong> <span class="muted">(click any text or picture to style it, drag to move it)</span></span>
           <div class="seg" role="group" aria-label="Preview colours" id="night-seg">
             <button type="button" data-night="auto" class="is-active" title="Colours by time of day, as visitors see them">Auto</button>
             <button type="button" data-night="day" title="Preview the day colours">Day</button>
@@ -77,6 +77,7 @@
           <button class="icon-btn" type="button" id="reload-preview" title="Reload preview" aria-label="Reload preview">&#8635;</button>
           <button class="btn btn--quiet" type="button" id="open-preview">Open in new window</button>
         </div>
+        <div class="elbar" id="elbar" hidden aria-label="Style the selected item"></div>
         <div class="stage" id="stage">
           <iframe id="frame" title="Website preview"></iframe>
         </div>

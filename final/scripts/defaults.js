@@ -1,6 +1,8 @@
 // Default content, block types and themes for the wedding website.
 // Pure module: used by the browser (site + admin) and by server.js.
 
+import { cleanEdits, cleanSiteEdits } from './edits.js';
+
 export const IMAGE_LIBRARY = [
   'after_mission.webp', '1000095419.webp', 'snowman.webp', 'SheSaidYes.webp', '1000184109.webp',
   '1000151532.webp', 'at_live_play.webp', 'becca_graduate.webp', 'caving.webp', '80299.webp',
@@ -422,10 +424,15 @@ export function normalizeSite(raw) {
     const p = pages[key];
     if (!p || typeof p !== 'object' || !Array.isArray(p.sections)) { delete pages[key]; continue; }
     p.title = String(p.title || key);
-    p.sections = p.sections.filter((s) => s && SECTION_TYPES[s.type]).map((s) => ({
-      ...s, id: String(s.id || ('s-' + Math.random().toString(36).slice(2, 9))),
-      data: { ...SECTION_TYPES[s.type].defaults, ...(s.data || {}) }
-    }));
+    p.sections = p.sections.filter((s) => s && SECTION_TYPES[s.type]).map((s) => {
+      const sec = {
+        ...s, id: String(s.id || ('s-' + Math.random().toString(36).slice(2, 9))),
+        data: { ...SECTION_TYPES[s.type].defaults, ...(s.data || {}) }
+      };
+      const edits = cleanEdits(s.edits); // text styles and positions set by clicking in the preview
+      if (Object.keys(edits).length) sec.edits = edits; else delete sec.edits;
+      return sec;
+    });
   }
   const settings = { ...d.settings, ...(raw.settings || {}) };
   if (!(Number(raw.version) >= 2)) { // upgrade a site saved by the first version
@@ -448,6 +455,7 @@ export function normalizeSite(raw) {
     theme: normalizeTheme(raw.theme),
     nav,
     pages,
-    guests: Array.isArray(raw.guests) ? raw.guests.filter((g) => g && g.name) : d.guests
+    guests: Array.isArray(raw.guests) ? raw.guests.filter((g) => g && g.name) : d.guests,
+    ...(Object.keys(cleanSiteEdits(raw.siteEdits)).length ? { siteEdits: cleanSiteEdits(raw.siteEdits) } : {})
   };
 }
